@@ -1,7 +1,7 @@
 // Web app An ninh cổng: theo dõi nhập, xuất vật tư thiết bị (VT-TB) qua cổng dự án
 // Giao diện: GitHub Pages (an-ninh/index.html). File này là API, dán vào Google Apps Script.
 // Script Properties: SHEET_ID, FOLDER_ID (caiDat() tự đặt); tùy chọn PIN_TNAT (mã PIN mở trang Rà soát),
-// GEMINI_KEY (AI đọc ảnh giấy; không có thì dùng OCR Google Drive), GEMINI_MODEL.
+// GEMINI_KEY (AI đọc ảnh giấy; không có thì dùng OCR Google Drive), GEMINI_MODEL (danh sách model, cách nhau dấu phẩy).
 const TZ = 'Asia/Ho_Chi_Minh';
 const P = PropertiesService.getScriptProperties();
 const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeRa','ChuHang','NTP','NguoiDangKy',
@@ -169,7 +169,9 @@ function docGiay_(d) {
   const m = String(d.img || '').match(/^data:(image\/\w+);base64,(.+)$/);
   if (!m) throw new Error('Ảnh giấy không hợp lệ');
   const key = P.getProperty('GEMINI_KEY');
-  const r = key ? gemini_(key, m[1], m[2], d.loai) : ocrDrive_(m[1], m[2]);
+  let r, nguon = key ? 'gemini' : 'ocr';
+  if (key) { try { r = gemini_(key, m[1], m[2], d.loai); } catch (e) { if (!/quá tải/.test(e.message)) throw e; nguon = 'ocr'; } }
+  if (!r) r = ocrDrive_(m[1], m[2]);
   // Gộp danh sách hàng thành HangHoa / SoLuong / DVT
   const items = (Array.isArray(r.Items) ? r.Items : []).filter(x => x && String(x.Ten || '').trim());
   if (items.length) {
@@ -182,12 +184,29 @@ function docGiay_(d) {
     else { r.SoLuong = String(items.length); r.DVT = 'dòng hàng'; }
   }
   const o = {}; DOC_KEYS.forEach(k => { if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') o[k] = String(r[k]).trim(); });
-  o.nguon = key ? 'gemini' : 'ocr';
+  o.nguon = nguon;
   o.soDong = items.length;
   return o;
 }
+// Gọi Gemini: thử lại khi máy chủ quá tải (503/429/500), rồi chuyển model dự phòng
+function callGemini_(key, body) {
+  const models = (P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest,gemini-2.5-flash,gemini-flash-lite-latest').split(',').map(x => x.trim()).filter(Boolean);
+  let last = null;
+  for (const model of models) {
+    for (let k = 0; k < 3; k++) {
+      const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body) });
+      const c = res.getResponseCode();
+      if (c === 200) return { model: model, json: JSON.parse(res.getContentText()) };
+      last = { code: c, text: res.getContentText().slice(0, 300), model: model };
+      if (c === 404) break;                       // model không có: sang model khác
+      if ([429, 500, 503].indexOf(c) < 0) throw new Error('AI đọc giấy lỗi ' + c + ': ' + last.text);
+      Utilities.sleep(1500 * (k + 1));
+    }
+  }
+  throw new Error('AI đang quá tải, thử lại sau ít phút (mã ' + (last && last.code) + ')');
+}
 function gemini_(key, mime, b64, loai) {
-  const model = P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
   const prompt = 'Ảnh chụp phiếu đăng ký mang vật tư thiết bị vào/ra công trường xây dựng (Việt Nam), có chữ in và chữ viết tay. ' +
     'Đọc kỹ và trả về MỘT đối tượng JSON với các khóa: ' +
     'SoGiay (số phiếu nếu có), NguoiDangKy (người đại diện / người đăng ký), ' +
@@ -196,13 +215,8 @@ function gemini_(key, mime, b64, loai) {
     'LoaiGiay ("VAO" nếu ô Vào được đánh dấu, "RA" nếu ô Ra được đánh dấu, rỗng nếu không rõ), ' +
     'Items (mảng MỌI dòng trong bảng danh sách hàng, mỗi phần tử {"Ten": tên hàng, "SL": số lượng đúng như ghi, "DVT": đơn vị}). ' +
     'Không đọc được thì để chuỗi rỗng. Không bịa thông tin.';
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
-    payload: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0 } })
-  });
-  if (res.getResponseCode() !== 200) throw new Error('AI đọc giấy lỗi ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
-  const j = JSON.parse(res.getContentText());
+  const j = callGemini_(key, { contents: [{ parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0 } }).json;
   const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
   const txt = parts.map(x => x.text || '').join('').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
   try { const o = JSON.parse(txt); return Array.isArray(o) ? o[0] || {} : o; } catch (e) { throw new Error('AI trả kết quả không đọc được'); }
@@ -211,11 +225,9 @@ function gemini_(key, mime, b64, loai) {
 function kiemTraGemini() {
   const key = P.getProperty('GEMINI_KEY');
   if (!key) { Logger.log('CHƯA có GEMINI_KEY trong Thuộc tính tập lệnh → app đang dùng OCR Drive'); return; }
-  const model = P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
-    payload: JSON.stringify({ contents: [{ parts: [{ text: 'Trả lời đúng 1 chữ: OK' }] }] }) });
-  Logger.log('Mã ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+  try { const r = callGemini_(key, { contents: [{ parts: [{ text: 'Trả lời đúng 1 chữ: OK' }] }] });
+    Logger.log('Mã 200, model ' + r.model + ': ' + JSON.stringify(r.json).slice(0, 200)); }
+  catch (e) { Logger.log('Lỗi: ' + e.message); }
 }
 function ocrDrive_(mime, b64) {
   const tok = ScriptApp.getOAuthToken(), bd = 'xx' + Date.now();
