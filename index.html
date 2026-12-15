@@ -150,7 +150,19 @@ const guard=()=>LS.get('an-bv-'+DA,'');
 function flags(o){const a=(o.Co||'').split(', ').filter(Boolean);
   if(o.TrangThai!=='DA_RA'&&Date.now()-o.GioVao>4*3600000&&!a.includes('Ở trong quá 4 giờ'))a.push('Ở trong quá 4 giờ');
   const h=new Date(+o.GioVao).getHours();if((h<6||h>=19)&&!a.includes('Ngoài giờ'))a.push('Ngoài giờ');return a}
-function shrink(file,M,Q){return new Promise(res=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const m=M||1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',Q||.72))};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
+// Đóng dấu ngày giờ chụp + dự án + bảo vệ lên ảnh (như camera timestamp)
+function stamp(g,w,h,lines,file){
+  const t=new Date(file&&file.lastModified?file.lastModified:Date.now());
+  const L=[pad(t.getDate())+'/'+pad(t.getMonth()+1)+'/'+t.getFullYear()+' '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds()),...lines.filter(Boolean)];
+  const f1=Math.max(18,Math.round(w*0.045)),f2=Math.round(f1*0.62),padd=Math.round(f1*0.4);
+  const bh=padd*2+f1+(L.length-1)*(f2*1.3);
+  g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,h-bh,w,bh);
+  g.textAlign='right';g.textBaseline='top';g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.6)';g.shadowBlur=3;
+  g.font='700 '+f1+'px system-ui,Arial';g.fillText(L[0],w-padd,h-bh+padd);
+  g.font='600 '+f2+'px system-ui,Arial';L.slice(1).forEach((x,i)=>g.fillText(x,w-padd,h-bh+padd+f1+f2*0.3+i*f2*1.3));
+  g.shadowBlur=0;
+}
+function shrink(file,M,Q,ST){return new Promise(res=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const m=M||1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);if(ST)stamp(g,c.width,c.height,ST,file);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',Q||.72))};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
 const thumbs=(arr,k)=>`<div class="thumbs">${arr.map((s,i)=>`<div><img src="${esc(s)}" alt="Ảnh ${i+1}"><button type="button" data-del="${k}:${i}" aria-label="Xóa ảnh">×</button></div>`).join('')}</div>`;
 const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}">${esc(label)}</label>${thumbs(F[k]||[],k)}`;
 const seg=(k,opts,bad)=>`<div class="seg${bad?' bad':''}">${opts.map(o=>`<button type="button" data-seg="${k}" data-val="${esc(o)}" aria-pressed="${F[k]===o}">${esc(o)}</button>`).join('')}</div>`;
@@ -335,7 +347,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
-  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');for(const f of t.files){const s=await shrink(f);if(s)F[k].push(s)}wait();render();
+  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');const d0=duan()||{},ST=['Phước Thành · '+(d0.ten||DA),'BV: '+(guard()||'')+(F.BienSo?' · Xe '+String(F.BienSo).toUpperCase():(V.id&&G.phieu.find(x=>x.ID===V.id)?' · Xe '+G.phieu.find(x=>x.ID===V.id).BienSo:''))];for(const f of t.files){const s=await shrink(f,0,0,ST);if(s)F[k].push(s)}wait();render();
     if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}}
   else if(t.dataset.k==='NTP'){readF();render()}
   else if(['r-tu','r-den','r-loai','r-chi'].includes(t.id)){V.r[t.id.slice(2)]=t.value;render()}
