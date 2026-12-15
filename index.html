@@ -178,7 +178,7 @@ async function docGiay(img){
     if(r.BienSo)set('BienSo',String(r.BienSo).toUpperCase());
     wait();render();
     const lech=(r.LoaiGiay==='RA'&&F.Loai==='NHAP')||(r.LoaiGiay==='VAO'&&F.Loai==='XUAT');
-    const msg=(n?'Đã tự điền '+n+' mục'+(r.soDong>1?', '+r.soDong+' dòng hàng':'')+'. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.')+(r.nguon==='ocr'?' (Chưa bật AI Gemini, đang dùng OCR thường.)':'');
+    const msg=(n?'Đã tự điền '+n+' mục'+(r.soDong>1?', '+r.soDong+' dòng hàng':'')+'. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.')+(r.nguon==='ocr'?' (AI chưa sẵn sàng, tạm đọc bằng OCR thường nên có thể thiếu dòng hàng. Bấm Đọc lại giấy sau ít phút.)':'');
     if(lech)toast('Chú ý: giấy đánh dấu '+(r.LoaiGiay==='RA'?'RA':'VÀO')+' nhưng đang ghi phiếu '+(F.Loai==='XUAT'?'XUẤT':'NHẬP')+'. Kiểm tra lại.',1);
     toast(msg,!n||r.nguon==='ocr')}
   catch(err){wait();toast('Không đọc được giấy: '+err.message,1)}}
