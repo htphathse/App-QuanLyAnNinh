@@ -339,7 +339,8 @@ async function reportImg(o,canhBao,step){
   const bandTxt=(canhBao?'⚠ CẢNH BÁO · ':'')+(X?'XUẤT VT-TB · ':'NHẬP VT-TB · ')+LB[step]+(canhBao?'\n'+(f.join(', ')||'Bất thường'):'');
   font('800',36);const bl=wrap(bandTxt,W-2*P);const bh=40+bl.length*46;
   g.fillStyle=canhBao?'#B71C1C':(X?'#1B2F5E':'#1E7A3C');g.fillRect(0,y,W,bh);g.fillStyle='#fff';bl.forEach((l,i)=>g.fillText(l,P,y+58+i*46));y+=bh+24;
-  font('800',64);g.fillStyle='#1B2F5E';g.fillText(String(o.BienSo||''),P,y+60);
+  font('700',34);g.fillStyle='#6B6B6B';g.fillText('BIỂN SỐ XE:',P,y+56);const lw=g.measureText('BIỂN SỐ XE: ').width;
+  font('800',64);g.fillStyle='#1B2F5E';g.fillText(String(o.BienSo||''),P+lw,y+60);
   font('700',30);g.fillStyle=X?'#1B2F5E':'#1E7A3C';const tag=X?'XUẤT':'NHẬP';const tw=g.measureText(tag).width+36;
   g.fillRect(W-P-tw,y+10,tw,56);g.fillStyle='#fff';g.fillText(tag,W-P-tw+18,y+50);y+=100;
   const rows=[['Giờ vào',fmtFull(o.GioVao)+(o.BaoVeVao?'  ·  BV '+o.BaoVeVao:'')]];
