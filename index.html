@@ -43,6 +43,8 @@ textarea{min-height:64px;resize:vertical}
 .seg.bad button[aria-pressed=true]{border-color:var(--red);background:var(--soft);color:var(--red2)}
 .pick{min-height:54px;border-radius:14px;border:2px dashed var(--red);background:var(--soft);color:var(--red2);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;cursor:pointer}
 .pick input{display:none}
+.f.auto input{background:#FFF8D6;border-color:#E0B000}.f.auto i{font-style:normal;font-weight:500;color:#9A7400;font-size:12px}
+.docbtn{width:100%}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumbs div{position:relative}
 .thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
@@ -124,6 +126,7 @@ function demoApi(action,d){
   if(action==='getData')return {duan:db.duan,phieu:db.phieu.filter(o=>o.DuAn===DA),now};
   if(action==='photo')return db.img[d]||null;
   if(action==='pin')return {ok:true};
+  if(action==='doc')return {SoGiay:'PN-0125',NguoiDangKy:'Lê Văn Kho',ChuHang:'Phước Thành',BienSo:'61C-123.45',TaiXe:'Trần Văn Tài',HangHoa:'Thép D16 Hòa Phát',SoLuong:'2.5',DVT:'tấn',nguon:'demo'};
   if(action==='vao'){if(d.Loai==='XUAT'&&d.DuChuKy!=='Có')throw new Error('Giấy xuất chưa đủ chữ ký');
     const o=Object.assign({},d,{ID:'P'+now,TrangThai:'TRONG',GioVao:now,AnhGiay:keep(d.AnhGiay),AnhHang:keep(d.AnhHang),AnhVao:keep(d.AnhVao)});db.phieu.push(o);save();return {id:o.ID}}
   if(action==='kiem'){const o=find(d.ID);Object.assign(o,{ANDV:d.ANDV,ThuKho:d.ThuKho,DaiDienNTP:d.DaiDienNTP,SLThucTe:d.SLThucTe,KetQuaKiem:d.KetQuaKiem,GhiChuKiem:d.GhiChuKiem,GioKiem:now,TrangThai:'DA_KIEM'});if(d.KetQuaKiem==='Lệch')flag(o,'Lệch khi kiểm 3 bên');save();return {id:o.ID}}
@@ -149,7 +152,18 @@ function shrink(file){return new Promise(res=>{const u=URL.createObjectURL(file)
 const thumbs=(arr,k)=>`<div class="thumbs">${arr.map((s,i)=>`<div><img src="${esc(s)}" alt="Ảnh ${i+1}"><button type="button" data-del="${k}:${i}" aria-label="Xóa ảnh">×</button></div>`).join('')}</div>`;
 const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}">${esc(label)}</label>${thumbs(F[k]||[],k)}`;
 const seg=(k,opts,bad)=>`<div class="seg${bad?' bad':''}">${opts.map(o=>`<button type="button" data-seg="${k}" data-val="${esc(o)}" aria-pressed="${F[k]===o}">${esc(o)}</button>`).join('')}</div>`;
-const inp=(k,label,req,extra='')=>`<label class="f"><span>${esc(label)}${req?' <b>*</b>':''}</span><input id="f-${k}" data-k="${k}" value="${esc(F[k]||'')}" ${extra}></label>`;
+const inp=(k,label,req,extra='')=>`<label class="f${F._auto&&F._auto[k]?' auto':''}"><span>${esc(label)}${req?' <b>*</b>':''}${F._auto&&F._auto[k]?' <i>· tự điền, kiểm tra lại</i>':''}</span><input id="f-${k}" data-k="${k}" value="${esc(F[k]||'')}" ${extra}></label>`;
+async function docGiay(img){
+  wait('Đang đọc giấy...');
+  try{const r=await api('doc',{img,loai:F.Loai});readF();const d=duan()||{ntp:[]};F._auto=F._auto||{};let n=0;
+    const set=(k,v)=>{v=String(v||'').trim();if(!v||String(F[k]||'').trim())return;F[k]=v;F._auto[k]=1;n++};
+    if(r.ChuHang&&!F.ChuHang){const c=/ntp|thầu phụ/i.test(r.ChuHang)?'NTP':/phước|phuoc/i.test(r.ChuHang)?'Phước Thành':'';if(c){F.ChuHang=c;n++}}
+    if(r.NTP&&!F.NTP){const low=s=>s.toLowerCase().normalize('NFC');const m=d.ntp.find(x=>low(x).includes(low(r.NTP))||low(r.NTP).includes(low(x).replace(/^ntp\s*/,'')));if(m){F.NTP=m;if(!F.ChuHang)F.ChuHang='NTP';n++}}
+    ['SoGiay','NguoiDangKy','TaiXe','HangHoa','DVT'].forEach(k=>set(k,r[k]));
+    set('SoLuong',String(r.SoLuong||'').replace(/[^\d.,]/g,''));
+    if(r.BienSo)set('BienSo',String(r.BienSo).toUpperCase());
+    wait();render();toast(n?'Đã tự điền '+n+' mục. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.',!n)}
+  catch(err){wait();toast('Không đọc được giấy: '+err.message,1)}}
 function readF(){document.querySelectorAll('[data-k]').forEach(e=>{F[e.dataset.k]=e.value})}
 function stepTags(o){const s=o.Loai==='XUAT'?['02 Giấy đủ ký','03 Chụp xe vào','04 Kiểm 3 bên','05 Xe ra']:['02 Đăng ký','03 Ghi phiếu','04 Kiểm 3 bên','05 Xe ra'];
   const done=o.TrangThai==='DA_RA'?4:o.TrangThai==='DA_KIEM'?3:2;return `<div class="steps">${s.map((x,i)=>`<span class="${i<done?'d':i===done?'c':''}">${x}</span>`).join('')}</div>`}
@@ -193,6 +207,7 @@ function vVao(){
     ${inp('NguoiDangKy',F.ChuHang==='NTP'?'Người đăng ký (BCH NTP)':'Người đăng ký (Thủ kho)',1)}
     ${inp('SoGiay','Số giấy '+(X?'xuất':'nhập'))}
     ${pick('AnhGiay','Chụp giấy '+(X?'xuất':'nhập')+' (bắt buộc)')}
+    ${F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
   <div class="box stack"><h3>2. Xe và hàng</h3>
     <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('TaiXe','Tài xế')}</div>
@@ -295,6 +310,7 @@ document.addEventListener('click',async e=>{
   else if(t.dataset.ph){const id=t.dataset.ph;try{if(!photoCache[id]){t.textContent='Đang tải...';photoCache[id]=await api('photo',id)}
       $('#ov').innerHTML=`<div class="dlg" id="dlgph"><img src="${esc(photoCache[id])}" alt="Ảnh"><button class="btn sm b-ghost" id="closeph">Đóng</button></div>`;render()}catch(err){toast('Không tải được ảnh: '+err.message,1)}}
   else if(t.id==='closeph'){$('#ov').innerHTML=''}
+  else if(t.id==='docgiay'){readF();if(F.AnhGiay&&F.AnhGiay.length)docGiay(F.AnhGiay[0])}
   else if(t.id==='luuvao'){readF();if(missVao().length)return;wait('Đang lưu, đang gửi ảnh...');
     try{await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.BienSo.trim().toUpperCase()}));wait();toast('Đã lưu. Cho xe vào.');await load();go('home')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luukiem'){readF();if(!F.ANDV||!F.ThuKho||!F.DaiDienNTP||!F.SLThucTe||!F.KetQuaKiem||(F.KetQuaKiem==='Lệch'&&!F.GhiChuKiem)){toast('Điền đủ 3 bên, số lượng và kết quả',1);return}
@@ -312,7 +328,8 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
-  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];wait('Đang xử lý ảnh...');for(const f of t.files){const s=await shrink(f);if(s)F[k].push(s)}wait();render()}
+  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length;wait('Đang xử lý ảnh...');for(const f of t.files){const s=await shrink(f);if(s)F[k].push(s)}wait();render();
+    if(k==='AnhGiay'&&F[k].length>n0)docGiay(F[k][n0])}
   else if(t.dataset.k==='NTP'){readF();render()}
   else if(['r-tu','r-den','r-loai','r-chi'].includes(t.id)){V.r[t.id.slice(2)]=t.value;render()}
 });

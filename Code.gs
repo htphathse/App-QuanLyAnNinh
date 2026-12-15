@@ -1,6 +1,7 @@
 // Web app An ninh cổng: theo dõi nhập, xuất vật tư thiết bị (VT-TB) qua cổng dự án
 // Giao diện: GitHub Pages (an-ninh/index.html). File này là API, dán vào Google Apps Script.
-// Script Properties: SHEET_ID, FOLDER_ID (caiDat() tự đặt); tùy chọn PIN_TNAT (mã PIN mở trang Rà soát).
+// Script Properties: SHEET_ID, FOLDER_ID (caiDat() tự đặt); tùy chọn PIN_TNAT (mã PIN mở trang Rà soát),
+// GEMINI_KEY (AI đọc ảnh giấy; không có thì dùng OCR Google Drive), GEMINI_MODEL.
 const TZ = 'Asia/Ho_Chi_Minh';
 const P = PropertiesService.getScriptProperties();
 const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeRa','ChuHang','NTP','NguoiDangKy',
@@ -27,6 +28,7 @@ function doPost(e) {
     else if (b.action === 'kiem') r = kiem_(d);
     else if (b.action === 'ra') r = ra_(d);
     else if (b.action === 'rasoat') r = raSoat_(d);
+    else if (b.action === 'doc') r = docGiay_(d);
     else if (b.action === 'pin') r = { ok: !P.getProperty('PIN_TNAT') || String(d.pin) === P.getProperty('PIN_TNAT') };
     else throw new Error('Yêu cầu không hợp lệ');
     return json_({ ok: true, data: r });
@@ -159,6 +161,63 @@ function raSoat_(d) {
   } finally { lock.releaseLock(); }
 }
 function addFlag_(cur, f) { const a = split_(String(cur || '').replace(/\|/g, ',')); if (a.indexOf(f) < 0) a.push(f); return a.join(', '); }
+
+// ---------- Đọc ảnh giấy nhập/xuất, tự điền phiếu ----------
+// Có Script Property GEMINI_KEY: dùng AI Gemini (đọc cả chữ viết tay). Không có: dùng OCR sẵn có của Google Drive.
+const DOC_KEYS = ['SoGiay','NguoiDangKy','ChuHang','NTP','BienSo','TaiXe','HangHoa','SoLuong','DVT'];
+function docGiay_(d) {
+  const m = String(d.img || '').match(/^data:(image\/\w+);base64,(.+)$/);
+  if (!m) throw new Error('Ảnh giấy không hợp lệ');
+  const key = P.getProperty('GEMINI_KEY');
+  const r = key ? gemini_(key, m[1], m[2], d.loai) : ocrDrive_(m[1], m[2]);
+  const o = {}; DOC_KEYS.forEach(k => { if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') o[k] = String(r[k]).trim(); });
+  o.nguon = key ? 'gemini' : 'ocr';
+  return o;
+}
+function gemini_(key, mime, b64, loai) {
+  const model = P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
+  const prompt = 'Ảnh là giấy ' + (loai === 'XUAT' ? 'XUẤT' : 'NHẬP') + ' vật tư thiết bị ở công trường xây dựng (Việt Nam), có thể viết tay. ' +
+    'Đọc và trả về JSON đúng các khóa: SoGiay (số phiếu), NguoiDangKy (người lập/đề nghị phiếu), ChuHang ("Phước Thành" nếu là vật tư của Công ty Phước Thành, "NTP" nếu của nhà thầu phụ), ' +
+    'NTP (tên nhà thầu phụ nếu có), BienSo (biển số xe, dạng 51C-123.45), TaiXe (tên tài xế/người giao), ' +
+    'HangHoa (tên hàng; nếu nhiều dòng thì liệt kê "tên SL ĐVT; tên SL ĐVT"), SoLuong (chỉ con số; nhiều dòng cùng đơn vị thì cộng tổng, khác đơn vị thì ghi số dòng hàng), DVT (đơn vị; khác đơn vị thì ghi "dòng hàng"). ' +
+    'Không đọc được khóa nào thì để chuỗi rỗng. Không đoán.';
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 } })
+  });
+  if (res.getResponseCode() !== 200) throw new Error('AI đọc giấy lỗi ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+  const j = JSON.parse(res.getContentText());
+  const txt = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(x => x.text || '').join('') : '';
+  try { const o = JSON.parse(txt.replace(/^```(json)?|```$/g, '')); return Array.isArray(o) ? o[0] || {} : o; } catch (e) { throw new Error('AI trả kết quả không đọc được'); }
+}
+function ocrDrive_(mime, b64) {
+  const tok = ScriptApp.getOAuthToken(), bd = 'xx' + Date.now();
+  const body = Utilities.newBlob('--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
+    JSON.stringify({ name: 'ocr_tam_' + Date.now(), mimeType: 'application/vnd.google-apps.document' }) +
+    '\r\n--' + bd + '\r\nContent-Type: ' + mime + '\r\n\r\n').getBytes()
+    .concat(Utilities.base64Decode(b64)).concat(Utilities.newBlob('\r\n--' + bd + '--').getBytes());
+  const up = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=vi', {
+    method: 'post', contentType: 'multipart/related; boundary=' + bd, payload: body, headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+  if (up.getResponseCode() !== 200) throw new Error('OCR lỗi ' + up.getResponseCode());
+  const id = JSON.parse(up.getContentText()).id;
+  let t = '';
+  try { t = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: { Authorization: 'Bearer ' + tok } }).getContentText(); }
+  finally { UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true }); }
+  return parseOcr_(t);
+}
+function parseOcr_(t) {
+  const o = {}, g = (re) => { const x = t.match(re); return x ? x[x.length - 1].trim() : ''; };
+  const bs = t.toUpperCase().match(/\b(\d{2}[A-Z]{1,2}\d?)\s*[-.]?\s*(\d{3}[.,]?\d{2}|\d{4})\b/);
+  if (bs) o.BienSo = bs[1] + '-' + bs[2].replace(',', '.');
+  o.SoGiay = g(/(?:Số phiếu|Số|So|No\.?)\s*[:.]?\s*([A-Z0-9][A-Z0-9\/\-.]{1,20})/i);
+  o.TaiXe = g(/(?:Tài xế|Lái xe|Người giao(?: hàng)?|Người vận chuyển)\s*[:.]?\s*([^\n]{2,40})/i);
+  o.NguoiDangKy = g(/(?:Người lập(?: phiếu)?|Người đề nghị|Người nhận)\s*[:.]?\s*([^\n]{2,40})/i);
+  o.NTP = g(/(?:Nhà thầu phụ|Đơn vị|NTP)\s*[:.]?\s*([^\n]{2,60})/i);
+  o.HangHoa = g(/(?:Tên (?:vật tư|hàng(?: hóa)?)|Vật tư|Hàng hóa)\s*[:.]?\s*([^\n]{2,80})/i);
+  o.SoLuong = g(/(?:Số lượng|SL)\s*[:.]?\s*([\d.,]+)/i);
+  return o;
+}
 
 // Chạy 1 lần trong trình soạn thảo để tạo các tab và dữ liệu mẫu
 function caiDat() {
