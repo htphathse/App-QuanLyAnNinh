@@ -91,8 +91,8 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
 <script>
 {
 // Dán URL Apps Script vào đây sau khi triển khai. Để trống = chế độ thử (lưu trên máy này).
-const API='';
-const DEMO=!API;
+const API='https://script.google.com/macros/s/AKfycbxrAD3yAKf8iyLEJ2zk3TLdnJl8l1c1AnlvSZSSFZgTKxD8d99A-6vJyeVjSunaC3KT/exec';
+const DEMO=!API||/[?&]demo=1/.test(location.search);
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
