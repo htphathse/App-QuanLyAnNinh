@@ -169,6 +169,7 @@ function docGiay_(d) {
   const m = String(d.img || '').match(/^data:(image\/\w+);base64,(.+)$/);
   if (!m) throw new Error('Ảnh giấy không hợp lệ');
   const key = P.getProperty('GEMINI_KEY');
+  if (d.kind === 'bienso') return docBienSo_(key, m[1], m[2]);
   let r, nguon = key ? 'gemini' : 'ocr';
   if (key) { try { r = gemini_(key, m[1], m[2], d.loai); } catch (e) { if (!/quá tải/.test(e.message)) throw e; nguon = 'ocr'; } }
   if (!r) r = ocrDrive_(m[1], m[2]);
@@ -205,6 +206,20 @@ function callGemini_(key, body) {
     }
   }
   throw new Error('AI đang quá tải, thử lại sau ít phút (mã ' + (last && last.code) + ')');
+}
+function docBienSo_(key, mime, b64) {
+  let bs = '';
+  if (key) {
+    try {
+      const j = callGemini_(key, { contents: [{ parts: [{ inline_data: { mime_type: mime, data: b64 } },
+        { text: 'Ảnh chụp xe tải ở Việt Nam. Đọc biển số xe, trả về JSON {"BienSo": "..."} dạng 51C-123.45 hoặc 51C-1234. Không thấy rõ thì để chuỗi rỗng, không đoán.' }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0 } }).json;
+      const t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(x => x.text || '').join('').replace(/^```(?:json)?\s*|\s*```$/g, '');
+      bs = String((JSON.parse(t) || {}).BienSo || '');
+    } catch (e) { if (!/quá tải/.test(e.message)) throw e; }
+  }
+  if (!bs) bs = ocrDrive_(mime, b64).BienSo || '';
+  return { BienSo: bs.toUpperCase().trim(), nguon: key ? 'gemini' : 'ocr' };
 }
 function gemini_(key, mime, b64, loai) {
   const prompt = 'Ảnh chụp phiếu đăng ký mang vật tư thiết bị vào/ra công trường xây dựng (Việt Nam), có chữ in và chữ viết tay. ' +

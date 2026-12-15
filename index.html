@@ -44,7 +44,7 @@ textarea{min-height:64px;resize:vertical}
 .pick{min-height:54px;border-radius:14px;border:2px dashed var(--red);background:var(--soft);color:var(--red2);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;cursor:pointer}
 .pick input{display:none}
 .f.auto input{background:#FFF8D6;border-color:#E0B000}.f.auto i{font-style:normal;font-weight:500;color:#9A7400;font-size:12px}
-.docbtn{width:100%}
+.docbtn{width:100%}.bsbtn{min-height:46px;font-size:15px}
 .f textarea{resize:vertical;line-height:1.45}.f.auto textarea{background:#FFF8D6;border-color:#E0B000}
 dd{white-space:pre-line}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
@@ -129,6 +129,7 @@ function demoApi(action,d){
   if(action==='getData')return {duan:db.duan,phieu:db.phieu.filter(o=>o.DuAn===DA),now};
   if(action==='photo')return db.img[d]||null;
   if(action==='pin')return {ok:true};
+  if(action==='doc'&&d.kind==='bienso')return {BienSo:'51D-678.90',nguon:'demo'};
   if(action==='doc')return {NguoiDangKy:'Nguyễn Thành Nam',ChuHang:'Phước Thành',LoaiGiay:'RA',HangHoa:'1. Cây chống 3.1m kẽm: 100 Cây\n2. Kích U: 800 Cây\n3. Máy tời: 2 cái',SoLuong:'3',DVT:'dòng hàng',soDong:3,nguon:'demo'};
   if(action==='vao'){if(d.Loai==='XUAT'&&d.DuChuKy!=='Có')throw new Error('Giấy xuất chưa đủ chữ ký');
     const o=Object.assign({},d,{ID:'P'+now,TrangThai:'TRONG',GioVao:now,AnhGiay:keep(d.AnhGiay),AnhHang:keep(d.AnhHang),AnhVao:keep(d.AnhVao)});db.phieu.push(o);save();return {id:o.ID}}
@@ -230,6 +231,7 @@ function vVao(){
     ${F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
   <div class="box stack"><h3>2. Xe và hàng</h3>
+    <label class="pick bsbtn"><input type="file" accept="image/*" capture="environment" id="bsCam">📷 Chụp biển số xe, app tự đọc</label>
     <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('TaiXe','Tài xế')}</div>
     ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
     <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
@@ -412,7 +414,11 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
-  if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
+  if(t.id==='bsCam'&&t.files[0]){readF();const f0=t.files[0];wait('Đang đọc biển số...');
+    try{const img=await shrink(f0,1600,.85);const r=await api('doc',{img,kind:'bienso'});wait();
+      if(r.BienSo){F.BienSo=r.BienSo;F._auto=F._auto||{};F._auto.BienSo=1;render();toast('Đã đọc biển số '+r.BienSo+'. Kiểm tra lại với xe.')}
+      else{render();toast('Không đọc được biển số, vui lòng nhập tay.',1)}}catch(err){wait();toast('Không đọc được biển số: '+err.message,1)}}
+  else if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
   else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');const d0=duan()||{},ST=['Phước Thành · '+(d0.ten||DA),'BV: '+(guard()||'')+(F.BienSo?' · Xe '+String(F.BienSo).toUpperCase():(V.id&&G.phieu.find(x=>x.ID===V.id)?' · Xe '+G.phieu.find(x=>x.ID===V.id).BienSo:''))];for(const f of t.files){const s=await shrink(f,0,0,ST);if(s)F[k].push(s)}wait();render();
     if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}}
