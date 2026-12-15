@@ -164,23 +164,38 @@ function addFlag_(cur, f) { const a = split_(String(cur || '').replace(/\|/g, ',
 
 // ---------- Đọc ảnh giấy nhập/xuất, tự điền phiếu ----------
 // Có Script Property GEMINI_KEY: dùng AI Gemini (đọc cả chữ viết tay). Không có: dùng OCR sẵn có của Google Drive.
-const DOC_KEYS = ['SoGiay','NguoiDangKy','ChuHang','NTP','BienSo','TaiXe','HangHoa','SoLuong','DVT'];
+const DOC_KEYS = ['SoGiay','NguoiDangKy','ChuHang','NTP','BienSo','TaiXe','HangHoa','SoLuong','DVT','LoaiGiay'];
 function docGiay_(d) {
   const m = String(d.img || '').match(/^data:(image\/\w+);base64,(.+)$/);
   if (!m) throw new Error('Ảnh giấy không hợp lệ');
   const key = P.getProperty('GEMINI_KEY');
   const r = key ? gemini_(key, m[1], m[2], d.loai) : ocrDrive_(m[1], m[2]);
+  // Gộp danh sách hàng thành HangHoa / SoLuong / DVT
+  const items = (Array.isArray(r.Items) ? r.Items : []).filter(x => x && String(x.Ten || '').trim());
+  if (items.length) {
+    const num = v => parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')) || 0;
+    r.HangHoa = items.map((x, i) => (i + 1) + '. ' + String(x.Ten).trim() + ': ' + String(x.SL || '').trim() + ' ' + String(x.DVT || '').trim()).join('\n');
+    const dv = items.map(x => String(x.DVT || '').trim().toLowerCase()).filter(Boolean);
+    const same = dv.length === items.length && dv.every(x => x === dv[0]);
+    if (items.length === 1) { r.HangHoa = String(items[0].Ten).trim(); r.SoLuong = String(items[0].SL || ''); r.DVT = String(items[0].DVT || ''); }
+    else if (same) { r.SoLuong = String(items.reduce((a, x) => a + num(x.SL), 0)); r.DVT = items[0].DVT; }
+    else { r.SoLuong = String(items.length); r.DVT = 'dòng hàng'; }
+  }
   const o = {}; DOC_KEYS.forEach(k => { if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') o[k] = String(r[k]).trim(); });
   o.nguon = key ? 'gemini' : 'ocr';
+  o.soDong = items.length;
   return o;
 }
 function gemini_(key, mime, b64, loai) {
   const model = P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
-  const prompt = 'Ảnh là giấy ' + (loai === 'XUAT' ? 'XUẤT' : 'NHẬP') + ' vật tư thiết bị ở công trường xây dựng (Việt Nam), có thể viết tay. ' +
-    'Đọc và trả về JSON đúng các khóa: SoGiay (số phiếu), NguoiDangKy (người lập/đề nghị phiếu), ChuHang ("Phước Thành" nếu là vật tư của Công ty Phước Thành, "NTP" nếu của nhà thầu phụ), ' +
-    'NTP (tên nhà thầu phụ nếu có), BienSo (biển số xe, dạng 51C-123.45), TaiXe (tên tài xế/người giao), ' +
-    'HangHoa (tên hàng; nếu nhiều dòng thì liệt kê "tên SL ĐVT; tên SL ĐVT"), SoLuong (chỉ con số; nhiều dòng cùng đơn vị thì cộng tổng, khác đơn vị thì ghi số dòng hàng), DVT (đơn vị; khác đơn vị thì ghi "dòng hàng"). ' +
-    'Không đọc được khóa nào thì để chuỗi rỗng. Không đoán.';
+  const prompt = 'Ảnh chụp phiếu đăng ký mang vật tư thiết bị vào/ra công trường xây dựng (Việt Nam), có chữ in và chữ viết tay. ' +
+    'Đọc kỹ và trả về MỘT đối tượng JSON với các khóa: ' +
+    'SoGiay (số phiếu nếu có), NguoiDangKy (người đại diện / người đăng ký), ' +
+    'ChuHang ("Phước Thành" nếu dòng "Chúng tôi là" ghi BCH, Ban chỉ huy, Phước Thành hoặc không có nhà thầu; "NTP" nếu là nhà thầu phụ), ' +
+    'NTP (tên nhà thầu phụ ở ô "Nhà thầu" nếu có), BienSo (biển số xe nếu có, dạng 51C-123.45), TaiXe (tài xế nếu có), ' +
+    'LoaiGiay ("VAO" nếu ô Vào được đánh dấu, "RA" nếu ô Ra được đánh dấu, rỗng nếu không rõ), ' +
+    'Items (mảng MỌI dòng trong bảng danh sách hàng, mỗi phần tử {"Ten": tên hàng, "SL": số lượng đúng như ghi, "DVT": đơn vị}). ' +
+    'Không đọc được thì để chuỗi rỗng. Không bịa thông tin.';
   const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
     payload: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: mime, data: b64 } }, { text: prompt }] }],
@@ -188,8 +203,19 @@ function gemini_(key, mime, b64, loai) {
   });
   if (res.getResponseCode() !== 200) throw new Error('AI đọc giấy lỗi ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
   const j = JSON.parse(res.getContentText());
-  const txt = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map(x => x.text || '').join('') : '';
-  try { const o = JSON.parse(txt.replace(/^```(json)?|```$/g, '')); return Array.isArray(o) ? o[0] || {} : o; } catch (e) { throw new Error('AI trả kết quả không đọc được'); }
+  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const txt = parts.map(x => x.text || '').join('').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  try { const o = JSON.parse(txt); return Array.isArray(o) ? o[0] || {} : o; } catch (e) { throw new Error('AI trả kết quả không đọc được'); }
+}
+// Kiểm tra nhanh trong trình soạn thảo: chọn hàm này, bấm Chạy, xem Nhật ký
+function kiemTraGemini() {
+  const key = P.getProperty('GEMINI_KEY');
+  if (!key) { Logger.log('CHƯA có GEMINI_KEY trong Thuộc tính tập lệnh → app đang dùng OCR Drive'); return; }
+  const model = P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: 'Trả lời đúng 1 chữ: OK' }] }] }) });
+  Logger.log('Mã ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
 }
 function ocrDrive_(mime, b64) {
   const tok = ScriptApp.getOAuthToken(), bd = 'xx' + Date.now();

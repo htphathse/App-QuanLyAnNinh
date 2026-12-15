@@ -45,6 +45,8 @@ textarea{min-height:64px;resize:vertical}
 .pick input{display:none}
 .f.auto input{background:#FFF8D6;border-color:#E0B000}.f.auto i{font-style:normal;font-weight:500;color:#9A7400;font-size:12px}
 .docbtn{width:100%}
+.f textarea{resize:vertical;line-height:1.45}.f.auto textarea{background:#FFF8D6;border-color:#E0B000}
+dd{white-space:pre-line}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumbs div{position:relative}
 .thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
@@ -126,7 +128,7 @@ function demoApi(action,d){
   if(action==='getData')return {duan:db.duan,phieu:db.phieu.filter(o=>o.DuAn===DA),now};
   if(action==='photo')return db.img[d]||null;
   if(action==='pin')return {ok:true};
-  if(action==='doc')return {SoGiay:'PN-0125',NguoiDangKy:'Lê Văn Kho',ChuHang:'Phước Thành',BienSo:'61C-123.45',TaiXe:'Trần Văn Tài',HangHoa:'Thép D16 Hòa Phát',SoLuong:'2.5',DVT:'tấn',nguon:'demo'};
+  if(action==='doc')return {NguoiDangKy:'Nguyễn Thành Nam',ChuHang:'Phước Thành',LoaiGiay:'RA',HangHoa:'1. Cây chống 3.1m kẽm: 100 Cây\n2. Kích U: 800 Cây\n3. Máy tời: 2 cái',SoLuong:'3',DVT:'dòng hàng',soDong:3,nguon:'demo'};
   if(action==='vao'){if(d.Loai==='XUAT'&&d.DuChuKy!=='Có')throw new Error('Giấy xuất chưa đủ chữ ký');
     const o=Object.assign({},d,{ID:'P'+now,TrangThai:'TRONG',GioVao:now,AnhGiay:keep(d.AnhGiay),AnhHang:keep(d.AnhHang),AnhVao:keep(d.AnhVao)});db.phieu.push(o);save();return {id:o.ID}}
   if(action==='kiem'){const o=find(d.ID);Object.assign(o,{ANDV:d.ANDV,ThuKho:d.ThuKho,DaiDienNTP:d.DaiDienNTP,SLThucTe:d.SLThucTe,KetQuaKiem:d.KetQuaKiem,GhiChuKiem:d.GhiChuKiem,GioKiem:now,TrangThai:'DA_KIEM'});if(d.KetQuaKiem==='Lệch')flag(o,'Lệch khi kiểm 3 bên');save();return {id:o.ID}}
@@ -148,7 +150,7 @@ const guard=()=>LS.get('an-bv-'+DA,'');
 function flags(o){const a=(o.Co||'').split(', ').filter(Boolean);
   if(o.TrangThai!=='DA_RA'&&Date.now()-o.GioVao>4*3600000&&!a.includes('Ở trong quá 4 giờ'))a.push('Ở trong quá 4 giờ');
   const h=new Date(+o.GioVao).getHours();if((h<6||h>=19)&&!a.includes('Ngoài giờ'))a.push('Ngoài giờ');return a}
-function shrink(file){return new Promise(res=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.72))};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
+function shrink(file,M,Q){return new Promise(res=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const m=M||1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',Q||.72))};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
 const thumbs=(arr,k)=>`<div class="thumbs">${arr.map((s,i)=>`<div><img src="${esc(s)}" alt="Ảnh ${i+1}"><button type="button" data-del="${k}:${i}" aria-label="Xóa ảnh">×</button></div>`).join('')}</div>`;
 const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}">${esc(label)}</label>${thumbs(F[k]||[],k)}`;
 const seg=(k,opts,bad)=>`<div class="seg${bad?' bad':''}">${opts.map(o=>`<button type="button" data-seg="${k}" data-val="${esc(o)}" aria-pressed="${F[k]===o}">${esc(o)}</button>`).join('')}</div>`;
@@ -162,8 +164,13 @@ async function docGiay(img){
     ['SoGiay','NguoiDangKy','TaiXe','HangHoa','DVT'].forEach(k=>set(k,r[k]));
     set('SoLuong',String(r.SoLuong||'').replace(/[^\d.,]/g,''));
     if(r.BienSo)set('BienSo',String(r.BienSo).toUpperCase());
-    wait();render();toast(n?'Đã tự điền '+n+' mục. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.',!n)}
+    wait();render();
+    const lech=(r.LoaiGiay==='RA'&&F.Loai==='NHAP')||(r.LoaiGiay==='VAO'&&F.Loai==='XUAT');
+    const msg=(n?'Đã tự điền '+n+' mục'+(r.soDong>1?', '+r.soDong+' dòng hàng':'')+'. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.')+(r.nguon==='ocr'?' (Chưa bật AI Gemini, đang dùng OCR thường.)':'');
+    if(lech)toast('Chú ý: giấy đánh dấu '+(r.LoaiGiay==='RA'?'RA':'VÀO')+' nhưng đang ghi phiếu '+(F.Loai==='XUAT'?'XUẤT':'NHẬP')+'. Kiểm tra lại.',1);
+    toast(msg,!n||r.nguon==='ocr')}
   catch(err){wait();toast('Không đọc được giấy: '+err.message,1)}}
+const area=(k,label,req)=>`<label class="f${F._auto&&F._auto[k]?' auto':''}"><span>${esc(label)}${req?' <b>*</b>':''}${F._auto&&F._auto[k]?' <i>· tự điền, kiểm tra lại</i>':''}</span><textarea id="f-${k}" data-k="${k}" rows="${Math.min(12,Math.max(2,String(F[k]||'').split('\n').length+1))}">${esc(F[k]||'')}</textarea></label>`;
 function readF(){document.querySelectorAll('[data-k]').forEach(e=>{F[e.dataset.k]=e.value})}
 function stepTags(o){const s=o.Loai==='XUAT'?['02 Giấy đủ ký','03 Chụp xe vào','04 Kiểm 3 bên','05 Xe ra']:['02 Đăng ký','03 Ghi phiếu','04 Kiểm 3 bên','05 Xe ra'];
   const done=o.TrangThai==='DA_RA'?4:o.TrangThai==='DA_KIEM'?3:2;return `<div class="steps">${s.map((x,i)=>`<span class="${i<done?'d':i===done?'c':''}">${x}</span>`).join('')}</div>`}
@@ -211,7 +218,7 @@ function vVao(){
   </div>
   <div class="box stack"><h3>2. Xe và hàng</h3>
     <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('TaiXe','Tài xế')}</div>
-    ${inp('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
+    ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
     <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
     <datalist id="dvt">${['tấn','kg','m³','tấm','bộ','cái','cuộn','bao','cây','chuyến'].map(u=>`<option value="${u}">`).join('')}</datalist>
     ${X?'':pick('AnhHang','Chụp hàng trên xe (bắt buộc)')}
@@ -310,7 +317,7 @@ document.addEventListener('click',async e=>{
   else if(t.dataset.ph){const id=t.dataset.ph;try{if(!photoCache[id]){t.textContent='Đang tải...';photoCache[id]=await api('photo',id)}
       $('#ov').innerHTML=`<div class="dlg" id="dlgph"><img src="${esc(photoCache[id])}" alt="Ảnh"><button class="btn sm b-ghost" id="closeph">Đóng</button></div>`;render()}catch(err){toast('Không tải được ảnh: '+err.message,1)}}
   else if(t.id==='closeph'){$('#ov').innerHTML=''}
-  else if(t.id==='docgiay'){readF();if(F.AnhGiay&&F.AnhGiay.length)docGiay(F.AnhGiay[0])}
+  else if(t.id==='docgiay'){readF();if(F._docImg||(F.AnhGiay&&F.AnhGiay.length))docGiay(F._docImg||F.AnhGiay[0])}
   else if(t.id==='luuvao'){readF();if(missVao().length)return;wait('Đang lưu, đang gửi ảnh...');
     try{await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.BienSo.trim().toUpperCase()}));wait();toast('Đã lưu. Cho xe vào.');await load();go('home')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luukiem'){readF();if(!F.ANDV||!F.ThuKho||!F.DaiDienNTP||!F.SLThucTe||!F.KetQuaKiem||(F.KetQuaKiem==='Lệch'&&!F.GhiChuKiem)){toast('Điền đủ 3 bên, số lượng và kết quả',1);return}
@@ -328,8 +335,8 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
-  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length;wait('Đang xử lý ảnh...');for(const f of t.files){const s=await shrink(f);if(s)F[k].push(s)}wait();render();
-    if(k==='AnhGiay'&&F[k].length>n0)docGiay(F[k][n0])}
+  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');for(const f of t.files){const s=await shrink(f);if(s)F[k].push(s)}wait();render();
+    if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}}
   else if(t.dataset.k==='NTP'){readF();render()}
   else if(['r-tu','r-den','r-loai','r-chi'].includes(t.id)){V.r[t.id.slice(2)]=t.value;render()}
 });
