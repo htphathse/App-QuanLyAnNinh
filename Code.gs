@@ -1,6 +1,6 @@
 // Web app An ninh cổng: theo dõi nhập, xuất vật tư thiết bị (VT-TB) qua cổng dự án
 // Giao diện: GitHub Pages (an-ninh/index.html). File này là API, dán vào Google Apps Script.
-// Script Properties cần đặt: SHEET_ID, FOLDER_ID; tùy chọn PIN_TNAT (mã PIN mở trang Rà soát).
+// Script Properties: SHEET_ID, FOLDER_ID (caiDat() tự đặt); tùy chọn PIN_TNAT (mã PIN mở trang Rà soát).
 const TZ = 'Asia/Ho_Chi_Minh';
 const P = PropertiesService.getScriptProperties();
 const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeRa','ChuHang','NTP','NguoiDangKy',
@@ -162,6 +162,9 @@ function addFlag_(cur, f) { const a = split_(String(cur || '').replace(/\|/g, ',
 
 // Chạy 1 lần trong trình soạn thảo để tạo các tab và dữ liệu mẫu
 function caiDat() {
+  // ID Sheet và thư mục ảnh trên Drive htphathse (tạo 2026-12-15); đổi ở đây nếu chuyển nơi lưu
+  if (!P.getProperty('SHEET_ID')) P.setProperty('SHEET_ID', '1ZjQx3lbMtir87Ix-yHTYKLd190Avj9C1zJUBg8WJ8FY');
+  if (!P.getProperty('FOLDER_ID')) P.setProperty('FOLDER_ID', '1C31zpAjfMBWh7t5uVlVFZoW6clk2beoj');
   const D = sheet_('DuAn', ['Ma', 'Ten', 'NTP', 'BaoVe', 'SuDung']);
   if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có']);
   phieuSheet_();
