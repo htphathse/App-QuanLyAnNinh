@@ -79,6 +79,7 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:30;display:grid;place-items:center;padding:12px}
 .dlg img{max-width:100%;max-height:85vh;border-radius:12px}
 .dlg button{position:fixed;top:12px;right:12px}
+.dlg.rep{overflow:auto;place-items:start center}.repwrap{max-width:560px;width:100%;padding:8px 0 24px}.dlg.rep img{max-height:none;width:100%}.dlg.rep button{position:static}
 .wait{position:fixed;inset:0;background:rgba(255,255,255,.7);z-index:35;display:grid;place-items:center;font-weight:700;color:var(--navy)}
 .demo{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -278,6 +279,7 @@ function vPhieu(){
     ${o.KetQuaRa?`<dt>Lúc ra</dt><dd>${esc(o.KetQuaRa)}${o.GhiChuRa?' · '+esc(o.GhiChuRa):''}</dd>`:''}
     ${o.GioRaSoat?`<dt>Rà soát</dt><dd>${esc(o.NguoiRaSoat)} · ${fmt(o.GioRaSoat)}${o.GhiChuRaSoat?' · '+esc(o.GhiChuRaSoat):''}</dd>`:''}
   </dl></div>
+  <button class="btn b-ghost" id="rep">Tạo ảnh báo cáo gửi Zalo</button>
   <div class="box">${photos(o.AnhGiay,'Giấy '+(X?'xuất':'nhập'))}${photos(o.AnhHang,'Hàng trên xe')}${photos(o.AnhVao,'Thùng xe lúc vào')}${photos(o.AnhRa,'Lúc ra')}</div>
   ${V.from==='rs'?vRsBox(o):''}
   </div>`}
@@ -316,6 +318,64 @@ function render(){
 }
 function go(v,extra){V=Object.assign({v},extra||{});if(v==='vao'){}else if(v==='phieu')F={};render();scrollTo(0,0)}
 
+
+// ---------- Ảnh báo cáo gửi nhóm Zalo ----------
+async function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+async function getPhoto(id){try{if(!photoCache[id])photoCache[id]=await api('photo',id);return photoCache[id]}catch(e){return null}}
+async function reportImg(o,canhBao){
+  const X=o.Loai==='XUAT',d=duan()||{},W=1080,P=48,f=flags(o);
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=W;c.height=4000;
+  const font=(w,z)=>g.font=w+' '+z+'px system-ui,-apple-system,Segoe UI,Arial';
+  const wrap=(t,maxW)=>{const out=[];String(t||'').split('\n').forEach(par=>{let line='';par.split(' ').forEach(w=>{const tt=line?line+' '+w:w;if(g.measureText(tt).width>maxW&&line){out.push(line);line=w}else line=tt});out.push(line)});return out};
+  let y=0;
+  g.fillStyle='#F6F2F1';g.fillRect(0,0,W,4000);
+  g.fillStyle='#D52B1E';g.fillRect(0,0,W,150);
+  g.fillStyle='#fff';font('800',44);g.fillText('QUẢN LÝ AN NINH · PHƯỚC THÀNH',P,68);font('600',30);g.fillText(d.ten||DA,P,116);
+  y=150;
+  const bandTxt=canhBao?'⚠ CẢNH BÁO: '+(f.join(', ')||'Bất thường'):(X?'XUẤT VT-TB · XE RA HOÀN TẤT':'NHẬP VT-TB · XE RA HOÀN TẤT');
+  font('800',36);const bl=wrap(bandTxt,W-2*P);const bh=40+bl.length*46;
+  g.fillStyle=canhBao?'#B71C1C':(X?'#1B2F5E':'#1E7A3C');g.fillRect(0,y,W,bh);g.fillStyle='#fff';bl.forEach((l,i)=>g.fillText(l,P,y+58+i*46));y+=bh+24;
+  font('800',64);g.fillStyle='#1B2F5E';g.fillText(String(o.BienSo||''),P,y+60);
+  font('700',30);g.fillStyle=X?'#1B2F5E':'#1E7A3C';const tag=X?'XUẤT':'NHẬP';const tw=g.measureText(tag).width+36;
+  g.fillRect(W-P-tw,y+10,tw,56);g.fillStyle='#fff';g.fillText(tag,W-P-tw+18,y+50);y+=100;
+  const rows=[['Giờ vào',fmtFull(o.GioVao)+(o.BaoVeVao?'  ·  BV '+o.BaoVeVao:'')]];
+  if(o.GioRa)rows.push(['Giờ ra',fmtFull(o.GioRa)+'  ·  trong '+dur(+o.GioRa-+o.GioVao)+(o.BaoVeRa?'  ·  BV '+o.BaoVeRa:'')]);
+  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy],['Số giấy',o.SoGiay||'–'],['Tài xế',o.TaiXe||'–']);
+  if(X)rows.push(['Thùng xe lúc vào',(o.HienTrangVao||'')+(o.HangCoSan?': '+o.HangCoSan:'')]);
+  rows.push(['Hàng theo giấy',String(o.HangHoa||'')],['Tổng',(o.SoLuong||'')+' '+(o.DVT||'')]);
+  if(o.GioKiem)rows.push(['Kiểm 3 bên',(o.KetQuaKiem||'')+' · SL thực tế '+(o.SLThucTe||'')+'\nANDV: '+(o.ANDV||'')+' · Thủ kho: '+(o.ThuKho||'')+' · NTP: '+(o.DaiDienNTP||'')+(o.GhiChuKiem?'\nGhi chú: '+o.GhiChuKiem:'')]);
+  if(!canhBao&&f.length)rows.push(['Cờ ghi nhận',f.join(', ')]);
+  if(o.KetQuaRa)rows.push(['Lúc ra',o.KetQuaRa+(o.GhiChuRa?' · '+o.GhiChuRa:'')]);
+  const LW=250;g.fillStyle='#fff';const top=y;
+  // tính chiều cao trước
+  font('500',30);let hh=24;const lay=rows.map(([k,v])=>{const L=wrap(v,W-2*P-LW-40);const h=Math.max(1,L.length)*40+18;hh+=h;return {k,L,h}});
+  g.fillStyle='#fff';g.fillRect(P-16,top,W-2*P+32,hh);y=top+24;
+  lay.forEach(r=>{font('700',28);g.fillStyle='#6B6B6B';g.fillText(r.k,P+4,y+30);font('500',30);g.fillStyle=(r.k==='Lúc ra'||r.k==='Kiểm 3 bên')&&canhBao?'#B71C1C':'#1A1A1A';
+    r.L.forEach((l,i)=>g.fillText(l,P+LW,y+30+i*40));y+=r.h;g.fillStyle='#EEE';g.fillRect(P,y-8,W-2*P,2)});
+  y=top+hh+28;
+  // ảnh
+  const ids=[];[['AnhGiay','Giấy'],['AnhHang','Hàng'],['AnhVao','Lúc vào'],['AnhRa','Lúc ra']].forEach(([k,lb])=>{String(o[k]||'').split('\n').filter(Boolean).slice(0,k==='AnhGiay'?1:2).forEach(id=>ids.push([id,lb]))});
+  const imgs=(await Promise.all(ids.slice(0,4).map(async([id,lb])=>{const u=await getPhoto(id);const im=u?await loadImg(u):null;return im?[im,lb]:null}))).filter(Boolean);
+  if(imgs.length){const n=imgs.length,cw=(W-2*P-(n-1)*16)/n,ch=Math.min(420,cw*1.35);
+    imgs.forEach(([im,lb],i)=>{const x=P+i*(cw+16);const k=Math.max(cw/im.width,ch/im.height),sw=cw/k,sh=ch/k;
+      g.drawImage(im,(im.width-sw)/2,(im.height-sh)/2,sw,sh,x,y,cw,ch);g.fillStyle='rgba(0,0,0,.55)';g.fillRect(x,y+ch-44,cw,44);g.fillStyle='#fff';font('700',24);g.fillText(lb,x+12,y+ch-14)});
+    y+=ch+24}
+  font('500',24);g.fillStyle='#6B6B6B';g.fillText('Tạo lúc '+fmtFull(Date.now())+'  ·  Mã phiếu '+o.ID,P,y+20);y+=48;
+  const out=document.createElement('canvas');out.width=W;out.height=y;out.getContext('2d').drawImage(c,0,0);
+  return out.toDataURL('image/jpeg',.9)}
+const fmtFull=t=>{if(!t)return '';const d=new Date(+t);return pad(d.getHours())+':'+pad(d.getMinutes())+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+async function showReport(id,canhBao){
+  const o=G.phieu.find(x=>x.ID===id);if(!o)return;
+  wait('Đang tạo ảnh báo cáo...');let u;try{u=await reportImg(o,canhBao)}catch(e){wait();toast('Không tạo được ảnh: '+e.message,1);return}wait();
+  const name=(o.Loai==='XUAT'?'XUAT':'NHAP')+'_'+String(o.BienSo||'').replace(/[^0-9A-Za-z]/g,'')+'_'+ymd(new Date()).replace(/-/g,'')+(canhBao?'_CANHBAO':'')+'.jpg';
+  window._rep={u,name};
+  $('#ov').innerHTML=`<div class="dlg rep"><div class="repwrap"><p class="note" style="color:#fff;margin:0 0 8px">${canhBao?'Gửi ngay ảnh cảnh báo này lên nhóm Zalo và báo Trưởng nhóm AT.':'Gửi ảnh báo cáo lên nhóm Zalo dự án.'}</p><img src="${u}" alt="Ảnh báo cáo">
+  <div class="g2" style="margin-top:10px"><button class="btn b-ok" id="repshare">Gửi Zalo / Chia sẻ</button><button class="btn b-navy" id="repsave">Lưu ảnh về máy</button></div>
+  <button class="btn b-ghost" id="closeph" style="position:static;margin-top:8px;width:100%">Đóng</button></div></div>`}
+async function repShare(){const r=window._rep;if(!r)return;const b=await (await fetch(r.u)).blob();const file=new File([b],r.name,{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:r.name})}catch(e){}}else{repSave();toast('Máy không hỗ trợ chia sẻ trực tiếp. Đã lưu ảnh, mở Zalo và gửi ảnh vừa lưu.')}}
+function repSave(){const r=window._rep;if(!r)return;const a=document.createElement('a');a.href=r.u;a.download=r.name;document.body.append(a);a.click();a.remove()}
+
 // ---------- Sự kiện ----------
 $('#home').onclick=async()=>{go('home');await load();render()};
 document.addEventListener('click',async e=>{
@@ -329,15 +389,18 @@ document.addEventListener('click',async e=>{
   else if(t.dataset.ph){const id=t.dataset.ph;try{if(!photoCache[id]){t.textContent='Đang tải...';photoCache[id]=await api('photo',id)}
       $('#ov').innerHTML=`<div class="dlg" id="dlgph"><img src="${esc(photoCache[id])}" alt="Ảnh"><button class="btn sm b-ghost" id="closeph">Đóng</button></div>`;render()}catch(err){toast('Không tải được ảnh: '+err.message,1)}}
   else if(t.id==='closeph'){$('#ov').innerHTML=''}
+  else if(t.id==='repshare'){repShare()}
+  else if(t.id==='repsave'){repSave()}
+  else if(t.id==='rep'){showReport(V.id,!!flags(G.phieu.find(x=>x.ID===V.id)||{}).length&&!(G.phieu.find(x=>x.ID===V.id)||{}).GioRa)}
   else if(t.id==='docgiay'){readF();if(F._docImg||(F.AnhGiay&&F.AnhGiay.length))docGiay(F._docImg||F.AnhGiay[0])}
   else if(t.id==='luuvao'){readF();if(missVao().length)return;wait('Đang lưu, đang gửi ảnh...');
     try{await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.BienSo.trim().toUpperCase()}));wait();toast('Đã lưu. Cho xe vào.');await load();go('home')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luukiem'){readF();if(!F.ANDV||!F.ThuKho||!F.DaiDienNTP||!F.SLThucTe||!F.KetQuaKiem||(F.KetQuaKiem==='Lệch'&&!F.GhiChuKiem)){toast('Điền đủ 3 bên, số lượng và kết quả',1);return}
-    wait('Đang lưu...');try{await api('kiem',Object.assign({ID:V.id},F));wait();toast('Đã ghi kiểm tra 3 bên');await load();F={};render()}catch(err){wait();toast(err.message,1)}}
+    const lech=F.KetQuaKiem==='Lệch';wait('Đang lưu...');try{await api('kiem',Object.assign({ID:V.id},F));wait();toast('Đã ghi kiểm tra 3 bên',lech);await load();F={};render();if(lech)showReport(V.id,true)}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luura'){readF();const o=G.phieu.find(x=>x.ID===V.id);if(!F.KetQuaRa){toast('Chọn kết quả lúc ra',1);return}if(!(F.AnhRa||[]).length){toast('Chụp 1 ảnh lúc ra',1);return}
     const bad=F.KetQuaRa==='Còn hàng'||F.KetQuaRa==='Không khớp';if(bad&&!F.GhiChuRa){toast('Ghi chú lý do',1);return}
     wait('Đang lưu...');try{const r=await api('ra',{ID:V.id,KetQuaRa:F.KetQuaRa,GhiChuRa:F.GhiChuRa||'',AnhRa:F.AnhRa,BaoVeRa:guard()});wait();
-      toast(r.giuLai?'Đã ghi nhận. Giữ xe lại, báo Trưởng nhóm AT.':'Xe '+o.BienSo+' đã ra.',r.giuLai);await load();r.giuLai?(F={},render()):go('home')}catch(err){wait();toast(err.message,1)}}
+      toast(r.giuLai?'Đã ghi nhận. Giữ xe lại, báo Trưởng nhóm AT.':'Xe '+o.BienSo+' đã ra.',r.giuLai);const pid=V.id;await load();if(r.giuLai){F={};render()}else go('home');showReport(pid,!!r.giuLai)}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='okpin'){const pin=$('#pin').value,nm=$('#rsname').value.trim();if(!nm){toast('Nhập tên người rà soát',1);return}
     try{const r=await api('pin',{pin});if(!r.ok){toast('Sai mã PIN',1);return}PIN=pin;LS.set('an-rs',nm);render()}catch(err){toast(err.message,1)}}
   else if(t.id==='luurs'){readF();wait('Đang lưu...');try{await api('rasoat',{ID:V.id,pin:PIN,NguoiRaSoat:LS.get('an-rs',''),GhiChuRaSoat:F.GhiChuRaSoat||'',bo:!!t.dataset.bo});wait();toast('Đã cập nhật');await load();go('rasoat')}catch(err){wait();toast(err.message,1)}}
