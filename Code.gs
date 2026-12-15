@@ -1,0 +1,168 @@
+// Web app An ninh cổng: theo dõi nhập, xuất vật tư thiết bị (VT-TB) qua cổng dự án
+// Giao diện: GitHub Pages (an-ninh/index.html). File này là API, dán vào Google Apps Script.
+// Script Properties cần đặt: SHEET_ID, FOLDER_ID; tùy chọn PIN_TNAT (mã PIN mở trang Rà soát).
+const TZ = 'Asia/Ho_Chi_Minh';
+const P = PropertiesService.getScriptProperties();
+const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeRa','ChuHang','NTP','NguoiDangKy',
+  'BienSo','TaiXe','SoGiay','DuChuKy','HangHoa','SoLuong','DVT','HienTrangVao','HangCoSan',
+  'AnhGiay','AnhHang','AnhVao','ANDV','ThuKho','DaiDienNTP','SLThucTe','KetQuaKiem','GhiChuKiem','GioKiem',
+  'KetQuaRa','GhiChuRa','AnhRa','Co','NguoiRaSoat','GioRaSoat','GhiChuRaSoat'];
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  try {
+    if (p.action === 'getData') return json_({ ok: true, data: getData_(p.da, p.days) });
+    if (p.action === 'photo') return json_({ ok: true, data: photo_(p.id) });
+    return json_({ ok: false, error: 'Yêu cầu không hợp lệ' });
+  } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
+}
+
+// POST text/plain, nội dung JSON {action, data}
+function doPost(e) {
+  try {
+    const b = JSON.parse(e.postData.contents);
+    const d = b.data || {};
+    let r;
+    if (b.action === 'vao') r = vao_(d);
+    else if (b.action === 'kiem') r = kiem_(d);
+    else if (b.action === 'ra') r = ra_(d);
+    else if (b.action === 'rasoat') r = raSoat_(d);
+    else if (b.action === 'pin') r = { ok: !P.getProperty('PIN_TNAT') || String(d.pin) === P.getProperty('PIN_TNAT') };
+    else throw new Error('Yêu cầu không hợp lệ');
+    return json_({ ok: true, data: r });
+  } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
+}
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ---------- Sheet ----------
+function ss_() { return SpreadsheetApp.openById(P.getProperty('SHEET_ID')); }
+function sheet_(name, head) {
+  const ss = ss_(); let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); }
+  return sh;
+}
+function phieuSheet_() { return sheet_('Phieu', COLS); }
+function rowObj_(r) { const o = {}; COLS.forEach((c, i) => o[c] = r[i] instanceof Date ? r[i].getTime() : r[i]); return o; }
+function findRow_(sh, id) {
+  const ids = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(id)) return i + 2;
+  throw new Error('Không tìm thấy phiếu ' + id);
+}
+function setCols_(sh, row, obj) {
+  Object.keys(obj).forEach(k => { const c = COLS.indexOf(k); if (c >= 0) sh.getRange(row, c + 1).setValue(obj[k]); });
+}
+
+function getData_(da, days) {
+  const D = sheet_('DuAn', ['Ma', 'Ten', 'NTP', 'BaoVe', 'SuDung']);
+  const dv = D.getDataRange().getValues(); dv.shift();
+  const duan = dv.filter(r => r[0] && String(r[4]) !== 'Không').map(r => ({
+    ma: String(r[0]), ten: r[1], ntp: split_(r[2]), baove: split_(r[3]) }));
+  const sh = phieuSheet_();
+  const from = Date.now() - (Number(days) || 45) * 86400000;
+  const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
+  const phieu = v.map(rowObj_).filter(o => o.ID && (!da || o.DuAn === da) && (o.TrangThai !== 'DA_RA' || Number(o.GioVao) >= from));
+  return { duan, phieu, now: Date.now() };
+}
+function split_(s) { return String(s || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean); }
+
+// ---------- Ảnh: Drive / An ninh cổng - Nhập xuất / Dự án / Năm / Tháng ----------
+function folderPath_(da, t) {
+  let f = DriveApp.getFolderById(P.getProperty('FOLDER_ID'));
+  const d = new Date(t);
+  [da, Utilities.formatDate(d, TZ, 'yyyy'), Utilities.formatDate(d, TZ, 'MM')].forEach(n => {
+    const it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n);
+  });
+  return f;
+}
+function savePhotos_(list, da, t, base) {
+  if (!list || !list.length) return '';
+  const f = folderPath_(da, t);
+  return list.map((u, i) => {
+    const m = String(u).match(/^data:(image\/\w+);base64,(.+)$/);
+    if (!m) return '';
+    const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], base + '_' + (i + 1) + '.jpg');
+    return f.createFile(blob).getId();
+  }).filter(Boolean).join('\n');
+}
+function fname_(o, t, kind) {
+  return Utilities.formatDate(new Date(t), TZ, 'yyyyMMdd_HHmm') + '_' + (o.Loai === 'XUAT' ? 'XUAT' : 'NHAP') + '_' +
+    String(o.BienSo || '').replace(/[^0-9A-Za-z]/g, '') + '_' + kind;
+}
+function photo_(id) {
+  const f = DriveApp.getFileById(id);
+  const root = P.getProperty('FOLDER_ID');
+  // chỉ trả ảnh nằm trong thư mục dữ liệu
+  let ok = false, ps = f.getParents();
+  for (let k = 0; k < 4 && ps.hasNext(); k++) { const x = ps.next(); if (x.getId() === root) { ok = true; break; } ps = x.getParents(); }
+  if (!ok) throw new Error('Ảnh không thuộc thư mục dữ liệu');
+  const b = f.getBlob();
+  return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
+}
+
+// ---------- Nghiệp vụ ----------
+function vao_(d) {
+  if (!d.DuAn || !d.BienSo || !d.Loai) throw new Error('Thiếu dự án, loại hoặc biển số');
+  if (d.Loai === 'XUAT' && d.DuChuKy !== 'Có') throw new Error('Giấy xuất chưa đủ chữ ký: không cho xe vào cổng');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const t = Date.now();
+    const o = Object.assign({}, d, { ID: 'P' + Utilities.formatDate(new Date(t), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10),
+      TrangThai: 'TRONG', GioVao: new Date(t) });
+    o.AnhGiay = savePhotos_(d.AnhGiay, d.DuAn, t, fname_(o, t, 'giay'));
+    o.AnhHang = savePhotos_(d.AnhHang, d.DuAn, t, fname_(o, t, 'hang'));
+    o.AnhVao = savePhotos_(d.AnhVao, d.DuAn, t, fname_(o, t, 'xevao'));
+    phieuSheet_().appendRow(COLS.map(c => o[c] === undefined ? '' : o[c]));
+    return { id: o.ID };
+  } finally { lock.releaseLock(); }
+}
+function kiem_(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = phieuSheet_(), row = findRow_(sh, d.ID);
+    const o = rowObj_(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
+    if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra, không sửa được');
+    const co = d.KetQuaKiem === 'Lệch' ? addFlag_(o.Co, 'Lệch khi kiểm 3 bên') : o.Co;
+    setCols_(sh, row, { ANDV: d.ANDV, ThuKho: d.ThuKho, DaiDienNTP: d.DaiDienNTP, SLThucTe: d.SLThucTe,
+      KetQuaKiem: d.KetQuaKiem, GhiChuKiem: d.GhiChuKiem || '', GioKiem: new Date(), TrangThai: 'DA_KIEM', Co: co });
+    return { id: d.ID };
+  } finally { lock.releaseLock(); }
+}
+function ra_(d) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = phieuSheet_(), row = findRow_(sh, d.ID);
+    const o = rowObj_(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
+    if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra rồi');
+    if (o.TrangThai !== 'DA_KIEM') throw new Error('Chưa kiểm tra đủ 3 bên (bước 04)');
+    const t = Date.now();
+    const anh = savePhotos_(d.AnhRa, o.DuAn, t, fname_(o, t, 'xera'));
+    const bad = d.KetQuaRa === 'Còn hàng' || d.KetQuaRa === 'Không khớp';
+    let co = o.Co;
+    if (bad) co = addFlag_(co, o.Loai === 'XUAT' ? 'Hàng lúc ra không khớp' : 'Xe nhập ra còn hàng');
+    if (t - Number(o.GioVao) > 4 * 3600000) co = addFlag_(co, 'Ở trong quá 4 giờ');
+    const upd = { KetQuaRa: d.KetQuaRa, GhiChuRa: d.GhiChuRa || '', AnhRa: [o.AnhRa, anh].filter(Boolean).join('\n'), Co: co };
+    // Không khớp: giữ xe lại (chưa cho ra), chỉ ghi nhận và gắn cờ
+    if (!bad) Object.assign(upd, { TrangThai: 'DA_RA', GioRa: new Date(t), BaoVeRa: d.BaoVeRa || '' });
+    setCols_(sh, row, upd);
+    return { id: d.ID, giuLai: bad };
+  } finally { lock.releaseLock(); }
+}
+function raSoat_(d) {
+  const pin = P.getProperty('PIN_TNAT');
+  if (pin && String(d.pin) !== pin) throw new Error('Sai mã PIN');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = phieuSheet_(), row = findRow_(sh, d.ID);
+    setCols_(sh, row, { NguoiRaSoat: d.NguoiRaSoat, GioRaSoat: d.bo ? '' : new Date(), GhiChuRaSoat: d.GhiChuRaSoat || '' });
+    if (d.bo) setCols_(sh, row, { NguoiRaSoat: '' });
+    return { id: d.ID };
+  } finally { lock.releaseLock(); }
+}
+function addFlag_(cur, f) { const a = split_(String(cur || '').replace(/\|/g, ',')); if (a.indexOf(f) < 0) a.push(f); return a.join(', '); }
+
+// Chạy 1 lần trong trình soạn thảo để tạo các tab và dữ liệu mẫu
+function caiDat() {
+  const D = sheet_('DuAn', ['Ma', 'Ten', 'NTP', 'BaoVe', 'SuDung']);
+  if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có']);
+  phieuSheet_();
+}
