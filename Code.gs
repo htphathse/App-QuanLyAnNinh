@@ -62,7 +62,7 @@ function ssDa_(da) {
   let ss = null;
   if (id) try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; }
   if (!ss) {
-    ss = SpreadsheetApp.create('AN NINH - ' + da + ' - ' + (v[i][1] || ''));
+    ss = SpreadsheetApp.create('AN NINH - ' + [da, v[i][1]].filter((x, k, A) => x && A.indexOf(x) === k).join(' - '));
     const f = folderPath_(da, Date.now(), '', true);
     DriveApp.getFileById(ss.getId()).moveTo(f);
     D.getRange(i + 1, cId).setValue(ss.getUrl());
@@ -453,7 +453,7 @@ function soSheet_(da, loai) {
   if (last >= SO_DONG1) sh.getRange(SO_DONG1, 1, last - SO_DONG1 + 1, 14).clearContent();
   const da_ = duAn_(da);
   const nhan = (a1, v) => { const c = sh.getRange(a1); const l = String(c.getValue()).split(':')[0]; c.setValue(l + ': ' + (v || '')); };
-  nhan('A4', [da_.Ma, da_.Ten].filter(Boolean).join(' - '));
+  nhan('A4', [da_.Ma, da_.Ten].filter((x, k, A) => x && A.indexOf(x) === k).join(' - '));
   nhan('A5', da_.GoiThau);
   nhan('H4', da_.DonViANDV);
   nhan('H5', da_.ToTruongANDV);
