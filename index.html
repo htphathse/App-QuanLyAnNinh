@@ -420,23 +420,31 @@ async function photoImg(o,canhBao,step){
   if(!imgs.length)return null;
   const X=o.Loai==='XUAT',d=duan()||{},NAVY='#002060',RED='#C00000',GOLD='#FFC000',LIGHT='#EEF2F8',MUT='#5B6475';
   const SERIF='Cambria,"Times New Roman",Georgia,serif',SANS='system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
-  const n=4,P=40,gap=18,W=2000,cw=(W-2*P-(n-1)*gap)/n,ch=Math.round(cw*4/3),HH=150,FH=70,H=HH+ch+40+FH;
+  // Bố cục: bước vào/kiểm = giấy khổ đứng bên trái + 3 ảnh ngang bên phải; bước ra = lưới 2x2 ảnh ngang
+  const P=40,gap=16,W=1600,HH=150,FH=70,Wc=W-2*P;const slots=[];let BH;
+  const paper=step!=='ra'&&set[0]&&/^Giấy/.test(set[0][1]);
+  if(paper){const wr=Math.round((Wc-2.5*gap)/2.6875),hr=Math.round(wr*3/4);BH=3*hr+2*gap;const wl=Wc-gap-wr;
+    slots.push([P,0,wl,BH]);for(let i=0;i<3;i++)slots.push([P+wl+gap,i*(hr+gap),wr,hr])}
+  else{const w2=(Wc-gap)/2,h2=Math.round(w2*3/4);BH=2*h2+gap;for(let i=0;i<4;i++)slots.push([P+(i%2)*(w2+gap),Math.floor(i/2)*(h2+gap),w2,h2])}
+  const H=HH+12+BH+28+FH;
   const c=document.createElement('canvas'),g=c.getContext('2d');c.width=W;c.height=H;
   const font=(w,z,ff)=>g.font=w+' '+z+'px '+(ff||SANS);
   const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
-  const lpt=await loadImg(LOGO_PT);if(lpt){const h=100,w=lpt.width*h/lpt.height;g.drawImage(lpt,P,24,w,h)}
+  const lpt=await loadImg(LOGO_PT);if(lpt){const h=96,w=lpt.width*h/lpt.height;g.drawImage(lpt,P,26,w,h)}
   const LB={vao:'BƯỚC 02–03 · XE VÀO CỔNG',kiem:'BƯỚC 04 · KIỂM TRA 3 BÊN',ra:'BƯỚC 05 · XE RA CỔNG'};
-  font('700',40,SERIF);g.fillStyle=NAVY;g.fillText('HÌNH ẢNH HIỆN TRƯỜNG',P+170,68);
-  font('700',30);g.fillStyle=canhBao?RED:MUT;g.fillText((canhBao?'⚠ CẢNH BÁO · ':'')+(X?'XUẤT VT-TB · ':'NHẬP VT-TB · ')+LB[step]+'  ·  '+(d.ten||DA),P+170,114);
-  g.textAlign='right';font('700',26);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',W-P,58);font('800',52);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),W-P,112);g.textAlign='left';
-  g.fillStyle=RED;g.fillRect(P,HH-8,W-2*P,4);
-  const y=HH+12;
-  for(let i=0;i<n;i++){const x=P+i*(cw+gap);g.save();rr(x,y,cw,ch,16);g.clip();g.fillStyle=LIGHT;g.fillRect(x,y,cw,ch);
-    const it=imgs[i];if(it){const im=it[0],k=Math.min(cw/im.width,ch/im.height),dw=im.width*k,dh=im.height*k;g.fillStyle='#1B2433';g.fillRect(x,y,cw,ch);g.drawImage(im,x+(cw-dw)/2,y+(ch-dh)/2,dw,dh)}
-    else{font('600',28);g.fillStyle=MUT;g.textAlign='center';g.fillText('Không có ảnh',x+cw/2,y+ch/2);g.textAlign='left'}
+  font('700',38,SERIF);g.fillStyle=NAVY;g.fillText('HÌNH ẢNH HIỆN TRƯỜNG',P+160,66);
+  font('700',26);g.fillStyle=canhBao?RED:MUT;g.fillText((canhBao?'⚠ CẢNH BÁO · ':'')+(X?'XUẤT VT-TB · ':'NHẬP VT-TB · ')+LB[step],P+160,104);
+  font('600',24);g.fillStyle=MUT;g.fillText(d.ten||DA,P+160,136);
+  g.textAlign='right';font('700',24);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',W-P,58);font('800',50);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),W-P,112);g.textAlign='left';
+  g.fillStyle=RED;g.fillRect(P,HH-4,Wc,4);
+  const y0=HH+12;
+  slots.forEach(([x,yy,cw,ch],i)=>{const y=y0+yy,it=imgs[i];g.save();rr(x,y,cw,ch,16);g.clip();g.fillStyle='#1B2433';g.fillRect(x,y,cw,ch);
+    if(it){const im=it[0],ar=im.width/im.height,sr=cw/ch,cover=Math.abs(ar-sr)/sr<0.12,k=cover?Math.max(cw/im.width,ch/im.height):Math.min(cw/im.width,ch/im.height),dw=im.width*k,dh=im.height*k;
+      g.drawImage(im,x+(cw-dw)/2,y+(ch-dh)/2,dw,dh)}
+    else{font('600',26);g.fillStyle='#9AA3B5';g.textAlign='center';g.fillText('Không có ảnh',x+cw/2,y+ch/2);g.textAlign='left'}
     g.restore();
-    if(it){font('800',28);const lb=(i+1)+'. '+it[1],lw=g.measureText(lb).width+36;rr(x+14,y+14,lw,52,26);g.fillStyle='rgba(0,32,96,.9)';g.fill();g.fillStyle='#fff';g.fillText(lb,x+32,y+50)}}
+    const lb=(i+1)+'. '+(it?it[1]:'');if(it){font('800',26);const lw=g.measureText(lb).width+34;rr(x+14,y+14,lw,48,24);g.fillStyle='rgba(0,32,96,.9)';g.fill();g.fillStyle='#fff';g.fillText(lb,x+31,y+47)}});
   const fy=H-FH;g.fillStyle=NAVY;g.fillRect(0,fy,W,FH);g.fillStyle=RED;g.fillRect(0,fy,W,5);
   font('700',26,SERIF);g.fillStyle='#fff';g.fillText('CÔNG TY CP XÂY DỰNG PHƯỚC THÀNH',P,fy+46);
   g.textAlign='right';font('600',24);g.fillStyle=GOLD;g.fillText('QUẢN LÝ AN NINH  ·  Mã phiếu '+o.ID,W-P,fy+46);g.textAlign='left';
