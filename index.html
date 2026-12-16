@@ -454,8 +454,8 @@ async function showReport(id,canhBao,step){
   const o=G.phieu.find(x=>x.ID===id);if(!o)return;
   step=step||(o.GioRa?'ra':o.GioKiem?'kiem':'vao');
   wait('Đang tạo ảnh báo cáo...');let u1,u2;try{[u1,u2]=await Promise.all([reportImg(o,canhBao,step,true),photoImg(o,canhBao,step)])}catch(e){wait();toast('Không tạo được ảnh: '+e.message,1);return}wait();
-  const base=soP(o)+'_'+({vao:'B03-VAO',kiem:'B04-KIEM',ra:'B05-RA'}[step])+'_'+String(o.BienSo||'').replace(/[^0-9A-Za-z]/g,'')+(canhBao?'_CANHBAO':'');
-  window._rep=[{u:u1,name:base+'_1_NoiDung.jpg'}].concat(u2?[{u:u2,name:base+'_2_HinhAnh.jpg'}]:[]);
+  const base=soP(o)+'_B'+({vao:3,kiem:4,ra:5}[step]);
+  window._rep=[{u:u1,name:base+'-1'+(canhBao?'-CB':'')+'.jpg'}].concat(u2?[{u:u2,name:base+'-2'+(canhBao?'-CB':'')+'.jpg'}]:[]);
   $('#ov').innerHTML=`<div class="dlg rep"><div class="repwrap"><p class="note" style="color:#fff;margin:0 0 8px">${canhBao?'Gửi ngay 2 ảnh cảnh báo này lên nhóm Zalo và báo Trưởng nhóm AT.':'Gửi 2 ảnh báo cáo bước này lên nhóm Zalo dự án.'}</p>
   ${window._rep.map((r,i)=>`<p class="note" style="color:#fff;margin:10px 0 4px">Ảnh ${i+1}: ${i?'hình ảnh hiện trường':'nội dung'}</p><img src="${r.u}" alt="Ảnh báo cáo ${i+1}">`).join('')}
   <div class="g2" style="margin-top:10px"><button class="btn b-ok" id="repshare">Gửi Zalo (2 ảnh)</button><button class="btn b-navy" id="repsave">Lưu 2 ảnh về máy</button></div>
