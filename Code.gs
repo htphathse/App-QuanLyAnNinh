@@ -49,17 +49,88 @@ function sheet_(name, head) {
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); }
   return sh;
 }
+// Tab Phieu: dòng 1-3 header ISO (logo, tên, ký hiệu), dòng 5 tiêu đề cột song ngữ, dữ liệu từ dòng 6
+const HDR = 5, DATA1 = 6;
+const NHAN = { ID: ['Mã hệ thống', 'System ID'], DuAn: ['Dự án', 'Project'], Loai: ['Loại', 'Type'], TrangThai: ['Trạng thái', 'Status'],
+  GioVao: ['Giờ vào', 'Entry time'], GioRa: ['Giờ ra', 'Exit time'], BaoVeVao: ['Bảo vệ lúc vào', 'Guard (entry)'], BaoVeRa: ['Bảo vệ lúc ra', 'Guard (exit)'],
+  ChuHang: ['Chủ hàng', 'Owner'], NTP: ['Nhà thầu phụ', 'Subcontractor'], NguoiDangKy: ['Người đăng ký', 'Registrant'], BienSo: ['Biển số xe', 'License plate'],
+  TaiXe: ['Tài xế', 'Driver'], SoGiay: ['Số phiếu', 'Slip No.'], DuChuKy: ['Giấy đủ chữ ký', 'Fully signed'], HangHoa: ['Hàng hóa', 'Goods'],
+  SoLuong: ['Số lượng', 'Quantity'], DVT: ['Đơn vị tính', 'Unit'], HienTrangVao: ['Thùng xe lúc vào', 'Truck bed at entry'], HangCoSan: ['Hàng có sẵn trên xe', 'Goods already on truck'],
+  AnhGiay: ['Ảnh giấy', 'Slip photo'], AnhHang: ['Ảnh hàng', 'Goods photo'], AnhVao: ['Ảnh thùng xe lúc vào', 'Truck bed photo (entry)'],
+  ANDV: ['An ninh dịch vụ', 'Security guard'], ThuKho: ['Thủ kho', 'Storekeeper'], DaiDienNTP: ['Đại diện NTP', 'Subcontractor rep.'],
+  SLThucTe: ['SL thực tế', 'Actual quantity'], KetQuaKiem: ['Kết quả kiểm', 'Check result'], GhiChuKiem: ['Ghi chú kiểm', 'Check remarks'], GioKiem: ['Giờ kiểm', 'Check time'],
+  KetQuaRa: ['Kết quả lúc ra', 'Exit result'], GhiChuRa: ['Ghi chú lúc ra', 'Exit remarks'], AnhRa: ['Ảnh thùng xe lúc ra', 'Truck bed photo (exit)'],
+  Co: ['Cờ cảnh báo', 'Flags'], NguoiRaSoat: ['Người rà soát', 'Reviewer'], GioRaSoat: ['Giờ rà soát', 'Review time'], GhiChuRaSoat: ['Ghi chú rà soát', 'Review remarks'],
+  AnhTongQuan: ['Ảnh tổng quan xe', 'Vehicle overview photo'], AnhBienSo: ['Ảnh biển số', 'Plate photo'], AnhBienSoRa: ['Ảnh biển số lúc ra', 'Plate photo (exit)'],
+  AnhCabin: ['Ảnh cabin', 'Cabin photo'], AnhGam: ['Ảnh gầm xe', 'Undercarriage photo'], LoaiXe: ['Loại phương tiện', 'Vehicle type'], CCCD: ['Số CCCD tài xế', 'Driver ID No.'] };
+const RONG = { ID: 140, DuAn: 80, Loai: 70, TrangThai: 95, GioVao: 135, GioRa: 135, GioKiem: 135, GioRaSoat: 135, HangHoa: 280, SoLuong: 80, DVT: 90,
+  SoGiay: 130, BienSo: 115, Co: 220, GhiChuKiem: 180, GhiChuRa: 180, GhiChuRaSoat: 180, HangCoSan: 160, CCCD: 130 };
+const LOGO_URL = 'https://raw.githubusercontent.com/htphathse/App-QuanLyAnNinh/claude/project-thread-lv51fj/logo-pt.png';
+const XAM = '#3A3838', NEN_TD = '#D9EAF7', TNR = 'Times New Roman';
 function phieuSheet_() {
-  const sh = sheet_('Phieu', COLS);
-  // Bổ sung cột mới vào tiêu đề nếu sheet tạo từ bản cũ
-  const n = sh.getLastColumn();
-  if (n < COLS.length) sh.getRange(1, n + 1, 1, COLS.length - n).setValues([COLS.slice(n)]);
+  const ss = ss_(); let sh = ss.getSheetByName('Phieu');
+  if (!sh) { sh = ss.insertSheet('Phieu'); sh.getRange(1, 1, 1, COLS.length).setValues([COLS]); }
+  if (String(sh.getRange(1, 1).getValue()) === 'ID') { sh.insertRowsBefore(1, HDR - 1); dinhDangPhieu_(sh); }
+  else if (sh.getLastColumn() < COLS.length) nhanCot_(sh);   // bổ sung cột mới
   return sh;
+}
+function songNgu_(vn, en, zv, ze, dam) {
+  const t = vn + '\n' + en;
+  return SpreadsheetApp.newRichTextValue().setText(t)
+    .setTextStyle(0, vn.length, SpreadsheetApp.newTextStyle().setFontFamily(TNR).setFontSize(zv).setBold(!!dam).setItalic(false).setForegroundColor('#000000').build())
+    .setTextStyle(vn.length + 1, t.length, SpreadsheetApp.newTextStyle().setFontFamily(TNR).setFontSize(ze).setBold(!!dam).setItalic(true).setForegroundColor(XAM).build())
+    .build();
+}
+function nhanCot_(sh) {
+  const n = COLS.length;
+  sh.getRange(HDR, 1, 1, n).setRichTextValues([COLS.map(c => songNgu_((NHAN[c] || [c, ''])[0], (NHAN[c] || [c, ''])[1], 12, 11, true))])
+    .setBackground(NEN_TD).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true)
+    .setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.setRowHeight(HDR, 58);
+  COLS.forEach((c, i) => sh.setColumnWidth(i + 1, RONG[c] || (/^Anh/.test(c) ? 120 : 120)));
+  const m = Math.max(sh.getMaxRows() - DATA1 + 1, 1), d = sh.getRange(DATA1, 1, m, n);
+  d.setFontFamily(TNR).setFontSize(12).setVerticalAlignment('top').setWrap(true)
+    .setBorder(true, true, true, true, true, true, '#808080', SpreadsheetApp.BorderStyle.SOLID);
+  COLS.forEach((c, i) => {
+    const col = sh.getRange(DATA1, i + 1, m, 1);
+    if (/^Gio/.test(c)) col.setNumberFormat('dd/MM/yyyy HH:mm').setHorizontalAlignment('center');
+    else if (/^Anh/.test(c)) col.setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    else if (['Loai', 'TrangThai', 'SoLuong', 'DVT', 'SLThucTe', 'DuAn', 'DuChuKy', 'BienSo', 'SoGiay'].indexOf(c) >= 0) col.setHorizontalAlignment('center');
+    else if (c === 'CCCD') col.setNumberFormat('@');
+  });
+}
+// Header ISO (QT-ISO-01 lần 06): logo trái, tên giữa VN16/EN15 đậm, ký hiệu phải VN9/EN8 đậm
+function dinhDangPhieu_(sh) {
+  sh.setHiddenGridlines(true);
+  nhanCot_(sh);
+  sh.getRange(1, 1, HDR - 1, 16).breakApart().clearContent().setBorder(false, false, false, false, false, false);
+  [1, 2, 3].forEach(r => sh.setRowHeight(r, 36)); sh.setRowHeight(4, 8);
+  // Logo: ô A1:C3 ~ 290 x 108 px; x = min(290/5, 108/4,3) = 25 => logo 75 x 58 px, căn giữa, chừa vùng an toàn x
+  sh.getRange('A1:C3').merge();
+  sh.getImages().forEach(im => { const a = im.getAnchorCell(); if (a.getRow() <= 3 && a.getColumn() <= 3) im.remove(); });
+  try {
+    const W = [1, 2, 3].reduce((t, c) => t + sh.getColumnWidth(c), 0);
+    sh.insertImage(UrlFetchApp.fetch(LOGO_URL).getBlob(), 1, 1, Math.max(Math.round((W - 75) / 2), 0), 25).setWidth(75).setHeight(58);
+  } catch (e) { console.error('Logo: ' + e); }
+  sh.getRange('D1:M3').merge().setRichTextValue(songNgu_('DỮ LIỆU THEO DÕI NHẬP XUẤT VẬT TƯ, THIẾT BỊ QUA CỔNG',
+    'GATE ENTRY AND EXIT LOG OF MATERIALS AND EQUIPMENT', 16, 15, true)).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+  [['Ký hiệu: ……………', 'Reference Code:'], ['Lần ban hành: 00', 'Revision Number:'], ['Ngày ban hành: …./…./2026', 'Date of Issue:']].forEach((x, i) =>
+    sh.getRange(i + 1, 14, 1, 3).merge().setRichTextValue(songNgu_(x[0], x[1], 9, 8, true)).setVerticalAlignment('middle').setWrap(true));
+  sh.getRange('A1:P3').setBorder(true, true, true, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange('A1:C3').setBorder(null, null, null, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange('D1:M3').setBorder(null, null, null, true, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.getRange('N1:P3').setBorder(null, null, null, null, null, true, '#000000', SpreadsheetApp.BorderStyle.SOLID);
+  sh.setFrozenRows(HDR);
+  if (sh.getFrozenColumns()) sh.setFrozenColumns(0);
+}
+function phieuRows_(sh) {
+  const n = sh.getLastRow() - DATA1 + 1;
+  return n > 0 ? sh.getRange(DATA1, 1, n, COLS.length).getValues() : [];
 }
 function rowObj_(r) { const o = {}; COLS.forEach((c, i) => o[c] = r[i] instanceof Date ? r[i].getTime() : r[i]); return o; }
 function findRow_(sh, id) {
-  const ids = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues();
-  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(id)) return i + 2;
+  const ids = sh.getRange(DATA1, 1, Math.max(sh.getLastRow() - DATA1 + 1, 1), 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(id)) return i + DATA1;
   throw new Error('Không tìm thấy phiếu ' + id);
 }
 function setCols_(sh, row, obj) {
@@ -73,7 +144,7 @@ function getData_(da, days) {
     ma: String(r[0]), ten: r[1], ntp: split_(r[2]), baove: split_(r[3]) }));
   const sh = phieuSheet_();
   const from = Date.now() - (Number(days) || 45) * 86400000;
-  const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
+  const v = phieuRows_(sh);
   const phieu = v.map(rowObj_).filter(o => o.ID && (!da || o.DuAn === da) && (o.TrangThai !== 'DA_RA' || Number(o.GioVao) >= from));
   return { duan, phieu, now: Date.now() };
 }
@@ -113,7 +184,7 @@ function savePhotos_(list, o, t, kind) {
 // Số phiếu tự động: yymmdd-GN-01 (nhập) / yymmdd-GX-01 (xuất), đếm theo dự án, ngày, loại
 function soPhieu_(sh, da, loai, t) {
   const pre = Utilities.formatDate(new Date(t), TZ, 'yyMMdd') + (loai === 'XUAT' ? '-GX-' : '-GN-');
-  const n = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
+  const n = phieuRows_(sh);
   const iDa = COLS.indexOf('DuAn'), iSo = COLS.indexOf('SoGiay');
   let max = 0;
   n.forEach(r => { const so = String(r[iSo] || ''); if (String(r[iDa]) === String(da) && so.indexOf(pre) === 0) max = Math.max(max, parseInt(so.slice(pre.length), 10) || 0); });
@@ -136,7 +207,7 @@ function linkAnh_(sh, row) {
 // Chạy tay 1 lần: đổi mã ảnh cũ trong tab Phieu thành link bấm được
 function doiLinkAnh() {
   const sh = phieuSheet_();
-  for (let r = 2; r <= sh.getLastRow(); r++) linkAnh_(sh, r);
+  for (let r = DATA1; r <= sh.getLastRow(); r++) linkAnh_(sh, r);
 }
 function photo_(id) {
   const f = DriveApp.getFileById(driveId_(id));
@@ -426,7 +497,7 @@ function taoLaiSo() {
   const ss = ss_();
   ss.getSheets().forEach(s => { if (/^Sổ (nhập|xuất) /.test(s.getName())) ss.deleteSheet(s); });
   const sh = phieuSheet_();
-  const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
+  const v = phieuRows_(sh);
   const ds = v.map(rowObj_).filter(o => o.ID && (o.Loai !== 'XUAT' || o.TrangThai === 'DA_RA'));
   ds.sort((a, b) => (a.Loai === 'XUAT' ? Number(a.GioRa) : Number(a.GioVao)) - (b.Loai === 'XUAT' ? Number(b.GioRa) : Number(b.GioVao)));
   ds.forEach(o => ghiSo_(o, Date.now()));
@@ -445,3 +516,5 @@ function caiDat() {
   const dv = D.getDataRange().getValues(); dv.shift();
   dv.filter(r => r[0] && String(r[4]) !== 'Không').forEach(r => { soSheet_(String(r[0]), 'NHAP'); soSheet_(String(r[0]), 'XUAT'); });
 }
+// Chạy tay khi muốn định dạng lại tab Phieu (header ISO, độ rộng cột, khung)
+function dinhDangLaiPhieu() { dinhDangPhieu_(phieuSheet_()); }
