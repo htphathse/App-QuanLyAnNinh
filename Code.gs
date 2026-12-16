@@ -36,6 +36,7 @@ function doPost(e) {
     else if (b.action === 'rasoat') r = raSoat_(d);
     else if (b.action === 'doc') r = docGiay_(d);
     else if (b.action === 'pin') r = kiemPin_(d.DuAn, d.pin);
+    else if (b.action === 'danhmuc') r = luuDanhMuc_(d);
     else throw new Error('Yêu cầu không hợp lệ');
     return json_({ ok: true, data: r });
   } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
@@ -180,8 +181,10 @@ function setCols_(sh, row, obj) {
 function getData_(da, days) {
   const D = duAnSheet_();
   const dv = D.getDataRange().getValues(); dv.shift();
-  const duan = dv.filter(r => r[0] && String(r[4]) !== 'Không').map(r => ({
-    ma: String(r[0]), ten: r[1], ntp: split_(r[2]), baove: split_(r[3]) }));
+  const duan = dv.filter(r => r[0] && String(r[4]) !== 'Không' && (!da || String(r[0]) === String(da))).map(r => {
+    const dm = danhMuc_(String(r[0]));
+    return { ma: String(r[0]), ten: r[1], ntp: dm.NTP.length ? dm.NTP : split_(r[2]), baove: dm.BaoVe.length ? dm.BaoVe : split_(r[3]) };
+  });
   const from = Date.now() - (Number(days) || 45) * 86400000;
   const ds = da ? [da] : duan.map(x => x.ma);
   let v = []; ds.forEach(m => { v = v.concat(phieuRows_(phieuSheet_(m))); });
@@ -331,6 +334,38 @@ function ra_(d) {
     linkAnh_(sh, row);
     if (!bad && o.Loai === 'XUAT') try { ghiSo_(Object.assign(o, upd), t); } catch (e) { console.error('Ghi sổ xuất: ' + e); }
     return { id: d.ID, giuLai: bad };
+  } finally { lock.releaseLock(); }
+}
+// ---------- Danh mục NTP, bảo vệ của từng dự án (tab DanhMuc trong file dự án; TNAT nhập trên app) ----------
+function dmSheet_(da) {
+  const ss = ssDa_(da); let sh = ss.getSheetByName('DanhMuc');
+  if (!sh) {
+    sh = ss.insertSheet('DanhMuc');
+    sh.getRange(1, 1, 1, 2).setValues([['Bảo vệ trực cổng', 'Nhà thầu phụ (NTP)']]).setFontWeight('bold').setBackground(NEN_TD)
+      .setFontFamily(TNR).setHorizontalAlignment('center').setBorder(true, true, true, true, true, true);
+    sh.setColumnWidths(1, 2, 260); sh.setFrozenRows(1);
+    // lần đầu: lấy danh sách cũ trong tab DuAn của file chính
+    const o = duAn_(da), bv = split_(o.BaoVe), ntp = split_(o.NTP), n = Math.max(bv.length, ntp.length);
+    if (n) sh.getRange(2, 1, n, 2).setValues(Array.from({ length: n }, (_, i) => [bv[i] || '', ntp[i] || '']));
+  }
+  return sh;
+}
+function danhMuc_(da) {
+  const sh = dmSheet_(da), n = sh.getLastRow() - 1;
+  const v = n > 0 ? sh.getRange(2, 1, n, 2).getValues() : [];
+  const col = j => v.map(r => String(r[j] || '').trim()).filter(Boolean);
+  return { BaoVe: col(0), NTP: col(1) };
+}
+function luuDanhMuc_(d) {
+  const k = kiemPin_(d.DuAn, d.pin);
+  if (!k.ok) throw new Error('Sai mã PIN');
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = dmSheet_(d.DuAn), clean = a => (a || []).map(x => String(x).trim()).filter(Boolean);
+    const bv = clean(d.BaoVe), ntp = clean(d.NTP), n = Math.max(bv.length, ntp.length);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).clearContent();
+    if (n) sh.getRange(2, 1, n, 2).setValues(Array.from({ length: n }, (_, i) => [bv[i] || '', ntp[i] || '']));
+    return { ok: true };
   } finally { lock.releaseLock(); }
 }
 // PIN rà soát: mỗi dự án 1 PIN riêng cho TNAT (tab DuAn, cột TNAT + PIN_TNAT).

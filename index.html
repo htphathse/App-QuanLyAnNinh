@@ -130,6 +130,7 @@ function demoApi(action,d){
   if(action==='getData')return {duan:db.duan,phieu:db.phieu.filter(o=>o.DuAn===DA),now};
   if(action==='photo')return db.img[d]||null;
   if(action==='pin')return {ok:true};
+  if(action==='danhmuc'){const x=db.duan.find(y=>y.ma===d.DuAn)||db.duan[0];x.ntp=d.NTP;x.baove=d.BaoVe;save();return {ok:true}}
   if(action==='doc'&&d.kind==='bienso')return {BienSo:'51D-678.90',nguon:'demo'};
   if(action==='doc')return {NguoiDangKy:'Nguyễn Thành Nam',ChuHang:'Phước Thành',LoaiGiay:'RA',HangHoa:'1. Cây chống 3.1m kẽm: 100 Cây\n2. Kích U: 800 Cây\n3. Máy tời: 2 cái',SoLuong:'3',DVT:'dòng hàng',soDong:3,nguon:'demo'};
   if(action==='vao'){if(d.Loai==='XUAT'&&d.DuChuKy!=='Có')throw new Error('Giấy xuất chưa đủ chữ ký');
@@ -213,7 +214,7 @@ function vHome(){
   return `<div class="stack">
   ${DEMO?'<div class="demo">Chế độ thử: dữ liệu chỉ lưu trên máy này, chưa nối Google Sheet.</div>':''}
   <div><h2>${esc(d.ten)}</h2><p class="note">Bảo vệ ca trực:</p></div>
-  <select id="bv" aria-label="Bảo vệ ca trực"><option value="">Chọn tên bảo vệ</option>${d.baove.map(n=>`<option ${n===bv?'selected':''}>${esc(n)}</option>`).join('')}</select>
+  <select id="bv" aria-label="Bảo vệ ca trực"><option value="">${d.baove.length?'Chọn tên bảo vệ':'Chưa có tên bảo vệ: TNAT vào Rà soát > Danh mục để thêm'}</option>${d.baove.map(n=>`<option ${n===bv?'selected':''}>${esc(n)}</option>`).join('')}</select>
   <div class="big2">
     <button class="n" data-go="nhap">NHẬP<small>VT-TB vào dự án</small></button>
     <button class="x" data-go="xuat">XUẤT<small>VT-TB ra khỏi dự án</small></button>
@@ -318,6 +319,7 @@ function vRaSoat(){
     return d>=R.tu&&d<=R.den&&(!R.loai||o.Loai===R.loai)&&(R.chi==='all'||(R.chi==='co'?f.length&&!o.GioRaSoat:!o.GioRaSoat))}).sort((a,b)=>b.GioVao-a.GioVao);
   const all=pList().filter(o=>{const d=ymd(new Date(+o.GioVao));return d>=R.tu&&d<=R.den});
   return `<div class="stack"><h2>Rà soát, đối chiếu</h2>
+  <button class="btn b-ghost" data-go="dm">Danh mục NTP, bảo vệ của dự án</button>
   <div class="kpi"><div><b>${all.filter(o=>o.Loai==='NHAP').length}</b><span>lượt nhập</span></div><div><b>${all.filter(o=>o.Loai==='XUAT').length}</b><span>lượt xuất</span></div>
   <div class="r"><b>${all.filter(o=>flags(o).length&&!o.GioRaSoat).length}</b><span>có cờ, chưa rà soát</span></div><div class="w"><b>${inside().length}</b><span>xe đang bên trong</span></div></div>
   <div class="g2"><label class="f">Từ ngày<input type="date" id="r-tu" value="${R.tu}"></label><label class="f">Đến ngày<input type="date" id="r-den" value="${R.den}"></label>
@@ -326,6 +328,12 @@ function vRaSoat(){
   ${L.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}" data-from="rs"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(o.BienSo)}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}${o.GioRaSoat?'<span class="tag t-b">Đã rà soát</span>':''}</div>
   <p><b>${esc(soP(o))}</b> · ${fmt(o.GioVao)} · ${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)} · ${esc(o.ChuHang)}${o.NTP?' '+esc(o.NTP):''}</p></div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có phiếu nào.</p>'}
   <button class="btn b-ghost" id="copy">Chép bảng (dán vào Excel)</button></div>`}
+// Danh mục NTP, bảo vệ: TNAT dự án tự quản lý (mở bằng PIN rà soát), lưu trong file dữ liệu của dự án
+function vDM(){if(PIN===null){V.v='rasoat';return vRaSoat()}const d=duan()||{ntp:[],baove:[]};
+  return `<div class="stack"><h2>Danh mục dự án</h2><p class="note">${esc(d.ten||DA)}. Mỗi dòng 1 tên. Bảo vệ, NTP hiện trong app ngay sau khi lưu.</p>
+  <label class="f"><span>Tên bảo vệ trực cổng</span><textarea id="dm-bv" rows="${Math.max(4,d.baove.length+2)}">${esc(d.baove.join('\n'))}</textarea></label>
+  <label class="f"><span>Nhà thầu phụ (NTP)</span><textarea id="dm-ntp" rows="${Math.max(4,d.ntp.length+2)}">${esc(d.ntp.join('\n'))}</textarea></label>
+  <button class="btn b-navy" id="luudm">Lưu danh mục</button><button class="btn b-ghost" data-go="rasoat">Quay lại</button></div>`}
 function tsv(){const R=V.r;const rows=pList().filter(o=>{const d=ymd(new Date(+o.GioVao));return d>=R.tu&&d<=R.den}).sort((a,b)=>a.GioVao-b.GioVao);
   const H=['Giờ vào','Giờ ra','Loại','Biển số','Chủ hàng','NTP','Người đăng ký','Số phiếu','Hàng','SL','ĐVT','SL thực tế','Kiểm 3 bên','Lúc ra','Cờ','Rà soát'];
   return [H.join('\t'),...rows.map(o=>[fmt(o.GioVao),fmt(o.GioRa),o.Loai==='XUAT'?'Xuất':'Nhập',o.BienSo,o.ChuHang,o.NTP,o.NguoiDangKy,o.SoGiay,o.HangHoa,o.SoLuong,o.DVT,o.SLThucTe,o.KetQuaKiem,o.KetQuaRa,flags(o).join('; '),o.GioRaSoat?o.NguoiRaSoat:''].map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t'))].join('\n')}
@@ -334,7 +342,7 @@ function render(){
   const d=duan();
   $('#sub').textContent=d?d.ten:'Nhập xuất vật tư thiết bị';
   if(!d){$('#app').innerHTML=vPickDA();return}
-  $('#app').innerHTML=V.v==='vao'?vVao():V.v==='phieu'?vPhieu():V.v==='rasoat'?vRaSoat():vHome();
+  $('#app').innerHTML=V.v==='vao'?vVao():V.v==='phieu'?vPhieu():V.v==='rasoat'?vRaSoat():V.v==='dm'?vDM():vHome();
 }
 function go(v,extra){V=Object.assign({v},extra||{});if(v==='vao'){}else if(v==='phieu')F={};render();scrollTo(0,0)}
 
@@ -480,6 +488,8 @@ document.addEventListener('click',async e=>{
   if(t.dataset.da){DA=t.dataset.da;LS.set('an-da',DA);go('home')}
   else if(t.dataset.go==='nhap'||t.dataset.go==='xuat'){if(!guard()){toast('Chọn tên bảo vệ ca trực trước',1);return}newF(t.dataset.go==='nhap'?'NHAP':'XUAT');go('vao')}
   else if(t.dataset.go==='rasoat'){go('rasoat')}
+  else if(t.dataset.go==='dm'){go('dm')}
+  else if(t.id==='luudm'){const ls=id=>[...new Set($(id).value.split('\n').map(x=>x.trim()).filter(Boolean))];wait('Đang lưu...');try{await api('danhmuc',{DuAn:DA,pin:PIN,BaoVe:ls('#dm-bv'),NTP:ls('#dm-ntp')});wait();toast('Đã lưu danh mục');await load();go('dm')}catch(err){wait();toast(err.message,1)}}
   else if(t.dataset.seg){readF();F[t.dataset.seg]=t.dataset.val;render()}
   else if(t.dataset.del){readF();const [k,i]=t.dataset.del.split(':');F[k].splice(+i,1);render()}
   else if(t.dataset.open){go('phieu',{id:t.dataset.open,from:t.dataset.from||''});F={ANDV:guard()};render()}
