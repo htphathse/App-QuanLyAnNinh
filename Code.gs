@@ -10,7 +10,7 @@ const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeR
   'KetQuaRa','GhiChuRa','AnhRa','Co','NguoiRaSoat','GioRaSoat','GhiChuRaSoat',
   'AnhTongQuan','AnhBienSo','AnhBienSoRa','AnhCabin','AnhGam','LoaiXe','CCCD'];
 // Bảng DuAn: thông tin dự án, cũng dùng điền phần đầu Sổ nhập/xuất
-const DUAN_COLS = ['Ma','Ten','NTP','BaoVe','SuDung','GoiThau','DonViANDV','ToTruongANDV'];
+const DUAN_COLS = ['Ma','Ten','NTP','BaoVe','SuDung','GoiThau','DonViANDV','ToTruongANDV','FileDuLieu'];
 // Biểu mẫu sổ (Google Sheet chuyển từ BM-QTPAT01-13/-14, thư mục AnNinhDuAn trên Drive)
 const MAU_SO = { NHAP: { id: '1nHN7GG2iVbd_XPZum4pCKARnqFpUyvukGzDQwSKVgDk', tab: 'STD Nhap', ten: 'Sổ nhập ' },
   XUAT: { id: '1xMm36pgKr-VOA5s9pQLhVAegr5P0fWXsDi2UFvdSY5Q', tab: 'STD Xuat', ten: 'Sổ xuất ' } };
@@ -43,7 +43,37 @@ function doPost(e) {
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 // ---------- Sheet ----------
+// File chính (SHEET_ID): chỉ giữ tab DuAn (danh mục dự án). Mỗi dự án có 1 file Sheet riêng
+// "AN NINH - <Mã> - <Tên>" (tab Phieu, Sổ nhập, Sổ xuất), nằm trong thư mục ảnh của dự án đó.
 function ss_() { return SpreadsheetApp.openById(P.getProperty('SHEET_ID')); }
+const SS_CACHE = {};
+function maDa_(da) {
+  da = String(da || '').trim();
+  if (!da) throw new Error('Thiếu mã dự án');
+  return da;
+}
+function ssDa_(da) {
+  da = maDa_(da);
+  if (SS_CACHE[da]) return SS_CACHE[da];
+  const D = duAnSheet_(), v = D.getDataRange().getValues();
+  const i = v.findIndex((x, k) => k > 0 && String(x[0]) === da);
+  if (i < 0) throw new Error('Không có dự án ' + da + ' trong tab DuAn');
+  const cId = DUAN_COLS.indexOf('FileDuLieu') + 1, id = String(v[i][cId - 1] || '').replace(/.*\/d\/([\w-]+).*/, '$1').trim();
+  let ss = null;
+  if (id) try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; }
+  if (!ss) {
+    ss = SpreadsheetApp.create('AN NINH - ' + da + ' - ' + (v[i][1] || ''));
+    const f = folderPath_(da, Date.now(), '', true);
+    DriveApp.getFileById(ss.getId()).moveTo(f);
+    D.getRange(i + 1, cId).setValue(ss.getUrl());
+  }
+  SS_CACHE[da] = ss;
+  return ss;
+}
+function maDuAn_() {
+  const dv = duAnSheet_().getDataRange().getValues(); dv.shift();
+  return dv.filter(r => r[0] && String(r[4]) !== 'Không').map(r => String(r[0]));
+}
 function sheet_(name, head) {
   const ss = ss_(); let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); }
@@ -67,9 +97,12 @@ const RONG = { ID: 140, DuAn: 80, Loai: 70, TrangThai: 95, GioVao: 135, GioRa: 1
   SoGiay: 130, BienSo: 115, Co: 220, GhiChuKiem: 180, GhiChuRa: 180, GhiChuRaSoat: 180, HangCoSan: 160, CCCD: 130 };
 const LOGO_URL = 'https://raw.githubusercontent.com/htphathse/App-QuanLyAnNinh/claude/project-thread-lv51fj/logo-pt.png';
 const XAM = '#3A3838', NEN_TD = '#D9EAF7', TNR = 'Times New Roman';
-function phieuSheet_() {
-  const ss = ss_(); let sh = ss.getSheetByName('Phieu');
-  if (!sh) { sh = ss.insertSheet('Phieu'); sh.getRange(1, 1, 1, COLS.length).setValues([COLS]); }
+function phieuSheet_(da) {
+  const ss = ssDa_(da); let sh = ss.getSheetByName('Phieu');
+  if (!sh) {
+    sh = ss.insertSheet('Phieu', 0); sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+    ss.getSheets().forEach(x => { if (x.getName() !== 'Phieu' && x.getLastRow() === 0 && !/^Sổ /.test(x.getName())) ss.deleteSheet(x); });
+  }
   if (String(sh.getRange(1, 1).getValue()) === 'ID') { sh.insertRowsBefore(1, HDR - 1); dinhDangPhieu_(sh); }
   else if (sh.getLastColumn() < COLS.length) nhanCot_(sh);   // bổ sung cột mới
   return sh;
@@ -128,6 +161,12 @@ function phieuRows_(sh) {
   return n > 0 ? sh.getRange(DATA1, 1, n, COLS.length).getValues() : [];
 }
 function rowObj_(r) { const o = {}; COLS.forEach((c, i) => o[c] = r[i] instanceof Date ? r[i].getTime() : r[i]); return o; }
+// Tìm phiếu: theo d.DuAn nếu có, không thì dò qua các dự án
+function timPhieu_(d) {
+  const ds = d.DuAn ? [d.DuAn] : maDuAn_();
+  for (const m of ds) { const sh = phieuSheet_(m); try { return [sh, findRow_(sh, d.ID)]; } catch (e) {} }
+  throw new Error('Không tìm thấy phiếu ' + d.ID);
+}
 function findRow_(sh, id) {
   const ids = sh.getRange(DATA1, 1, Math.max(sh.getLastRow() - DATA1 + 1, 1), 1).getValues();
   for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === String(id)) return i + DATA1;
@@ -142,9 +181,9 @@ function getData_(da, days) {
   const dv = D.getDataRange().getValues(); dv.shift();
   const duan = dv.filter(r => r[0] && String(r[4]) !== 'Không').map(r => ({
     ma: String(r[0]), ten: r[1], ntp: split_(r[2]), baove: split_(r[3]) }));
-  const sh = phieuSheet_();
   const from = Date.now() - (Number(days) || 45) * 86400000;
-  const v = phieuRows_(sh);
+  const ds = da ? [da] : duan.map(x => x.ma);
+  let v = []; ds.forEach(m => { v = v.concat(phieuRows_(phieuSheet_(m))); });
   const phieu = v.map(rowObj_).filter(o => o.ID && (!da || o.DuAn === da) && (o.TrangThai !== 'DA_RA' || Number(o.GioVao) >= from));
   return { duan, phieu, now: Date.now() };
 }
@@ -161,11 +200,11 @@ function duAn_(ma) {
 function split_(s) { return String(s || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean); }
 
 // ---------- Ảnh: Drive / An ninh cổng - Nhập xuất / Dự án / Năm / Tháng ----------
-function folderPath_(da, t, so) {
+function folderPath_(da, t, so, chiDuAn) {
   let f = DriveApp.getFolderById(P.getProperty('FOLDER_ID'));
   const d = new Date(t);
-  // Dự án / Năm / Tháng / Số phiếu (mỗi phiếu 1 thư mục ảnh)
-  [da, Utilities.formatDate(d, TZ, 'yyyy'), Utilities.formatDate(d, TZ, 'MM'), so].filter(Boolean).forEach(n => {
+  // Dự án / Năm / Tháng / Số phiếu (mỗi phiếu 1 thư mục ảnh); chiDuAn = chỉ lấy thư mục dự án
+  (chiDuAn ? [da] : [da, Utilities.formatDate(d, TZ, 'yyyy'), Utilities.formatDate(d, TZ, 'MM'), so]).filter(Boolean).forEach(n => {
     const it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n);
   });
   return f;
@@ -206,8 +245,8 @@ function linkAnh_(sh, row) {
 }
 // Chạy tay 1 lần: đổi mã ảnh cũ trong tab Phieu thành link bấm được
 function doiLinkAnh() {
-  const sh = phieuSheet_();
-  for (let r = DATA1; r <= sh.getLastRow(); r++) linkAnh_(sh, r);
+  maDuAn_().forEach(da => { const sh = phieuSheet_(da);
+  for (let r = DATA1; r <= sh.getLastRow(); r++) linkAnh_(sh, r); });
 }
 function photo_(id) {
   const f = DriveApp.getFileById(driveId_(id));
@@ -229,7 +268,7 @@ function vao_(d) {
     const t = Date.now();
     const o = Object.assign({}, d, { ID: 'P' + Utilities.formatDate(new Date(t), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10),
       TrangThai: 'TRONG', GioVao: new Date(t) });
-    const sh = phieuSheet_();
+    const sh = phieuSheet_(d.DuAn);
     o.SoGiay = soPhieu_(sh, d.DuAn, d.Loai, t);
     o.AnhGiay = savePhotos_(d.AnhGiay, o, t, 'giay');
     o.AnhHang = savePhotos_(d.AnhHang, o, t, 'hang');
@@ -245,7 +284,7 @@ function vao_(d) {
 function kiem_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const sh = phieuSheet_(), row = findRow_(sh, d.ID);
+    const [sh, row] = timPhieu_(d);
     const o = rowObj_(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
     if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra, không sửa được');
     const co = d.KetQuaKiem === 'Lệch' ? addFlag_(o.Co, 'Lệch khi kiểm 3 bên') : o.Co;
@@ -257,7 +296,7 @@ function kiem_(d) {
 function ra_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const sh = phieuSheet_(), row = findRow_(sh, d.ID);
+    const [sh, row] = timPhieu_(d);
     const o = rowObj_(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
     if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra rồi');
     if (o.TrangThai !== 'DA_KIEM') throw new Error('Chưa kiểm tra đủ 3 bên (bước 04)');
@@ -283,7 +322,7 @@ function raSoat_(d) {
   if (pin && String(d.pin) !== pin) throw new Error('Sai mã PIN');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const sh = phieuSheet_(), row = findRow_(sh, d.ID);
+    const [sh, row] = timPhieu_(d);
     setCols_(sh, row, { NguoiRaSoat: d.NguoiRaSoat, GioRaSoat: d.bo ? '' : new Date(), GhiChuRaSoat: d.GhiChuRaSoat || '' });
     if (d.bo) setCols_(sh, row, { NguoiRaSoat: '' });
     return { id: d.ID };
@@ -406,7 +445,7 @@ function parseOcr_(t) {
 // Mỗi dòng hàng trên giấy = 1 dòng sổ. Cột Tài xế ký / BVDV ký để trống, ký tay trên bản in.
 const SO_DONG1 = 7;
 function soSheet_(da, loai) {
-  const m = MAU_SO[loai === 'XUAT' ? 'XUAT' : 'NHAP'], ss = ss_(), ten = m.ten + da;
+  const m = MAU_SO[loai === 'XUAT' ? 'XUAT' : 'NHAP'], ss = ssDa_(da), ten = m.ten + da;
   let sh = ss.getSheetByName(ten);
   if (sh) return sh;
   sh = SpreadsheetApp.openById(m.id).getSheetByName(m.tab).copyTo(ss).setName(ten);
@@ -493,10 +532,11 @@ function ghiSo_(o, t) {
   rg.setWrap(true);
 }
 // Chạy tay khi cần: dựng lại toàn bộ sổ nhập/xuất từ tab Phieu (xóa các tab "Sổ ..." cũ rồi ghi lại)
-function taoLaiSo() {
-  const ss = ss_();
+function taoLaiSo() { return maDuAn_().reduce((t, da) => t + taoLaiSoDa_(da), 0); }
+function taoLaiSoDa_(da) {
+  const ss = ssDa_(da), sh = phieuSheet_(da);
   ss.getSheets().forEach(s => { if (/^Sổ (nhập|xuất) /.test(s.getName())) ss.deleteSheet(s); });
-  const sh = phieuSheet_();
+  soSheet_(da, 'NHAP'); soSheet_(da, 'XUAT');
   const v = phieuRows_(sh);
   const ds = v.map(rowObj_).filter(o => o.ID && (o.Loai !== 'XUAT' || o.TrangThai === 'DA_RA'));
   ds.sort((a, b) => (a.Loai === 'XUAT' ? Number(a.GioRa) : Number(a.GioVao)) - (b.Loai === 'XUAT' ? Number(b.GioRa) : Number(b.GioVao)));
@@ -511,10 +551,27 @@ function caiDat() {
   if (!P.getProperty('FOLDER_ID')) P.setProperty('FOLDER_ID', '1C31zpAjfMBWh7t5uVlVFZoW6clk2beoj');
   const D = duAnSheet_();
   if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có', 'Gói thầu mẫu', 'Công ty ANDV mẫu', 'Tổ trưởng mẫu']);
-  doiLinkAnh();
-  // Tạo sẵn Sổ nhập / Sổ xuất cho mọi dự án đang dùng (đã có thì giữ nguyên)
-  const dv = D.getDataRange().getValues(); dv.shift();
-  dv.filter(r => r[0] && String(r[4]) !== 'Không').forEach(r => { soSheet_(String(r[0]), 'NHAP'); soSheet_(String(r[0]), 'XUAT'); });
+  // Mỗi dự án: tạo file riêng (Phieu, Sổ nhập, Sổ xuất) nếu chưa có
+  maDuAn_().forEach(da => { phieuSheet_(da); soSheet_(da, 'NHAP'); soSheet_(da, 'XUAT'); });
+  chuyenDuLieuCu_();
+}
+// Bản cũ ghi mọi dự án vào tab Phieu của file chính: chuyển sang file từng dự án, rồi đổi tên tab cũ
+function chuyenDuLieuCu_() {
+  const ss = ss_(), cu = ss.getSheetByName('Phieu');
+  if (!cu) return 0;
+  const d1 = String(cu.getRange(1, 1).getValue()) === 'ID' ? 2 : DATA1, n = cu.getLastRow() - d1 + 1;
+  const v = n > 0 ? cu.getRange(d1, 1, n, COLS.length).getValues() : [];
+  const daList = {};
+  v.forEach(r => {
+    const o = rowObj_(r); if (!o.ID || !o.DuAn) return;
+    const sh = phieuSheet_(o.DuAn);
+    try { findRow_(sh, o.ID); return; } catch (e) {}
+    sh.appendRow(r); linkAnh_(sh, sh.getLastRow()); daList[o.DuAn] = 1;
+  });
+  Object.keys(daList).forEach(da => taoLaiSoDa_(da));
+  ss.getSheets().forEach(s => { if (/^Sổ (nhập|xuất) /.test(s.getName())) ss.deleteSheet(s); });
+  cu.setName('Phieu (cũ - đã chuyển sang file dự án)');
+  return v.length;
 }
 // Chạy tay khi muốn định dạng lại tab Phieu (header ISO, độ rộng cột, khung)
-function dinhDangLaiPhieu() { dinhDangPhieu_(phieuSheet_()); }
+function dinhDangLaiPhieu() { maDuAn_().forEach(da => dinhDangPhieu_(phieuSheet_(da))); }
