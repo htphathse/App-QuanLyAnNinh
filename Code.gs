@@ -86,7 +86,7 @@ const HDR = 5, DATA1 = 6;
 const NHAN = { ID: ['Mã hệ thống', 'System ID'], DuAn: ['Dự án', 'Project'], Loai: ['Loại', 'Type'], TrangThai: ['Trạng thái', 'Status'],
   GioVao: ['Giờ vào', 'Entry time'], GioRa: ['Giờ ra', 'Exit time'], BaoVeVao: ['Bảo vệ lúc vào', 'Guard (entry)'], BaoVeRa: ['Bảo vệ lúc ra', 'Guard (exit)'],
   ChuHang: ['Chủ hàng', 'Owner'], NTP: ['Nhà thầu phụ', 'Subcontractor'], NguoiDangKy: ['Người đăng ký', 'Registrant'], BienSo: ['Biển số xe', 'License plate'],
-  TaiXe: ['Tài xế', 'Driver'], SoGiay: ['Số phiếu', 'Slip No.'], DuChuKy: ['Giấy đủ chữ ký', 'Fully signed'], HangHoa: ['Hàng hóa', 'Goods'],
+  TaiXe: ['Tài xế', 'Driver'], SoGiay: ['Số phiếu', 'Slip No.'], DuChuKy: ['Giấy đã trình ký đủ', 'Fully signed'], HangHoa: ['Hàng hóa', 'Goods'],
   SoLuong: ['Số lượng', 'Quantity'], DVT: ['Đơn vị tính', 'Unit'], HienTrangVao: ['Thùng xe lúc vào', 'Truck bed at entry'], HangCoSan: ['Hàng có sẵn trên xe', 'Goods already on truck'],
   AnhGiay: ['Ảnh giấy', 'Slip photo'], AnhHang: ['Ảnh hàng', 'Goods photo'], AnhVao: ['Ảnh thùng xe lúc vào', 'Truck bed photo (entry)'],
   ANDV: ['An ninh dịch vụ', 'Security guard'], ThuKho: ['Thủ kho', 'Storekeeper'], DaiDienNTP: ['Đại diện NTP', 'Subcontractor rep.'],
@@ -281,7 +281,7 @@ function photo_(id) {
 // ---------- Nghiệp vụ ----------
 function vao_(d) {
   if (!d.DuAn || !d.BienSo || !d.Loai) throw new Error('Thiếu dự án, loại hoặc biển số');
-  if (d.Loai === 'XUAT' && d.DuChuKy !== 'Có') throw new Error('Giấy xuất chưa đủ chữ ký: không cho xe vào cổng');
+  if (d.DuChuKy !== 'Có') throw new Error('Bước 1: giấy ' + (d.Loai === 'XUAT' ? 'xuất' : 'nhập') + ' chưa trình ký đầy đủ, chưa cho xe vào cổng');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const t = Date.now();
@@ -318,7 +318,7 @@ function ra_(d) {
     const [sh, row] = timPhieu_(d);
     const o = rowObj_(docVung_(sh.getRange(row, 1, 1, COLS.length))[0]);
     if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra rồi');
-    if (o.TrangThai !== 'DA_KIEM') throw new Error('Chưa kiểm tra đủ 3 bên (bước 04)');
+    if (o.TrangThai !== 'DA_KIEM') throw new Error('Chưa kiểm đếm đủ 3 bên (bước 2)');
     const t = Date.now();
     const anh = savePhotos_(d.AnhRa, o, t, 'xera');
     const bad = d.KetQuaRa === 'Còn hàng' || d.KetQuaRa === 'Không khớp';

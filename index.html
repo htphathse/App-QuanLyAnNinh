@@ -134,7 +134,7 @@ function demoApi(action,d){
   if(action==='danhmuc'){const x=db.duan.find(y=>y.ma===d.DuAn)||db.duan[0];x.ntp=d.NTP;x.baove=d.BaoVe;save();return {ok:true}}
   if(action==='doc'&&d.kind==='bienso')return {BienSo:'51D-678.90',nguon:'demo'};
   if(action==='doc')return {NguoiDangKy:'Nguyễn Thành Nam',ChuHang:'Phước Thành',LoaiGiay:'RA',HangHoa:'1. Cây chống 3.1m kẽm: 100 Cây\n2. Kích U: 800 Cây\n3. Máy tời: 2 cái',SoLuong:'3',DVT:'dòng hàng',soDong:3,nguon:'demo'};
-  if(action==='vao'){if(d.Loai==='XUAT'&&d.DuChuKy!=='Có')throw new Error('Giấy xuất chưa đủ chữ ký');
+  if(action==='vao'){if(d.DuChuKy!=='Có')throw new Error('Giấy chưa trình ký đầy đủ');
     const dd=new Date(now),pre=String(dd.getFullYear()).slice(2)+pad(dd.getMonth()+1)+pad(dd.getDate())+(d.Loai==='XUAT'?'-GX-':'-GN-'),mx=db.phieu.filter(x=>x.DuAn===d.DuAn&&String(x.SoGiay||'').startsWith(pre)).reduce((a,x)=>Math.max(a,parseInt(x.SoGiay.slice(pre.length))||0),0);
     const o=Object.assign({},d,{ID:'P'+now,SoGiay:pre+pad(mx+1),TrangThai:'TRONG',GioVao:now,AnhGiay:keep(d.AnhGiay),AnhHang:keep(d.AnhHang),AnhVao:keep(d.AnhVao),AnhTongQuan:keep(d.AnhTongQuan),AnhBienSo:keep(d.AnhBienSo)});db.phieu.push(o);save();return {id:o.ID,so:o.SoGiay}}
   if(action==='kiem'){const o=find(d.ID);Object.assign(o,{ANDV:d.ANDV,ThuKho:d.ThuKho,DaiDienNTP:d.DaiDienNTP,SLThucTe:d.SLThucTe,KetQuaKiem:d.KetQuaKiem,GhiChuKiem:d.GhiChuKiem,GioKiem:now,TrangThai:'DA_KIEM'});if(d.KetQuaKiem==='Lệch')flag(o,'Lệch khi kiểm 3 bên');save();return {id:o.ID}}
@@ -227,7 +227,7 @@ function vHome(){
   </div>`}
 
 function newF(loai){F={Loai:loai,ChuHang:'',NTP:'',NguoiDangKy:'',BienSo:'',LoaiXe:'',TaiXe:'',CCCD:'',SoGiay:'',HangHoa:'',SoLuong:'',DVT:'',DuChuKy:'',HienTrangVao:'',HangCoSan:'',AnhGiay:[],AnhHang:[],AnhVao:[],AnhTongQuan:[],AnhBienSo:[]}}
-function missVao(){const m=[];if(F.Loai==='XUAT'&&F.DuChuKy!=='Có')m.push('xác nhận giấy đủ chữ ký');
+function missVao(){const m=[];if(F.DuChuKy!=='Có')m.push('xác nhận có giấy đã trình ký đầy đủ');
   if(!F.ChuHang)m.push('chủ hàng');if(F.ChuHang==='NTP'&&!F.NTP)m.push('tên NTP');if(!F.NguoiDangKy.trim())m.push('người đăng ký');if(!F.BienSo.trim())m.push('biển số');
   if(!F.HangHoa.trim())m.push('hàng hóa');if(!F.SoLuong.trim())m.push('số lượng');if(!F.AnhGiay.length)m.push('ảnh giấy');
   if(F.Loai==='NHAP'&&!F.AnhHang.length)m.push('ảnh hàng trên xe');if(!(F.AnhTongQuan||[]).length)m.push('ảnh tổng quan xe');if(!(F.AnhBienSo||[]).length)m.push('ảnh biển số');
@@ -236,9 +236,9 @@ function missVao(){const m=[];if(F.Loai==='XUAT'&&F.DuChuKy!=='Có')m.push('xác
 function vVao(){
   const X=F.Loai==='XUAT',d=duan(),m=missVao();
   return `<div class="stack">
-  <div><h2>${X?'XUẤT VT-TB: xe vào cổng':'NHẬP VT-TB: xe vào cổng'}</h2><p class="note">Bước 02 và 03 · ${esc(d.ten)}</p></div>
-  ${X?`<label class="sign ${F.DuChuKy==='Có'?'on':''}"><input type="checkbox" id="kyok" ${F.DuChuKy==='Có'?'checked':''}><span>Giấy xuất ĐỦ CHỮ KÝ<br><small style="font-weight:500">Thiếu chữ ký: KHÔNG cho xe vào cổng.</small></span></label>`:''}
-  ${X&&F.DuChuKy!=='Có'?'<div class="stop">Chưa xác nhận giấy xuất đủ chữ ký. Không cho xe vào.</div>':''}
+  <div><h2>Bước 1 · Xe vào cổng</h2><p class="note">${X?'XUẤT':'NHẬP'} VT-TB · ${esc(d.ten)}</p></div>
+  <label class="sign ${F.DuChuKy==='Có'?'on':''}"><input type="checkbox" id="kyok" ${F.DuChuKy==='Có'?'checked':''}><span>Có giấy ${X?'xuất':'nhập'} đã trình ký đầy đủ<br><small style="font-weight:500">${X?'Giấy xuất do Thủ kho (Phước Thành) hoặc BCH NTP lập. Thiếu chữ ký: KHÔNG cho xe vào cổng.':'Giấy nhập do Thủ kho (Phước Thành) hoặc BCH NTP lập. Thiếu chữ ký: báo người đăng ký bổ sung.'}</small></span></label>
+  ${F.DuChuKy!=='Có'?`<div class="stop">Chưa xác nhận giấy ${X?'xuất':'nhập'} đã trình ký đầy đủ. Chưa cho xe vào.</div>`:''}
   <div class="box stack"><h3>1. Giấy ${X?'xuất':'nhập'} VT-TB</h3>
     <p class="note">Chủ hàng <b style="color:var(--red2)">*</b></p>${seg('ChuHang',['Phước Thành','NTP'])}
     ${F.ChuHang==='NTP'?`<label class="f"><span>Tên NTP <b>*</b></span><select data-k="NTP"><option value="">Chọn NTP</option>${d.ntp.map(n=>`<option ${n===F.NTP?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
@@ -269,7 +269,7 @@ function vPhieu(){
   const photos=(ids,label)=>{const a=String(ids||'').split('\n').filter(Boolean);return a.length?`<h3 style="margin-top:6px">${label}</h3><div class="ph">${a.map(id=>`<button data-ph="${esc(id)}">${photoCache[id]?`<img src="${esc(photoCache[id])}" alt="${label}">`:'Bấm xem ảnh'}</button>`).join('')}</div>`:''};
   let act='';
   if(o.TrangThai==='TRONG'){
-    act=`<div class="box stack"><h3>Bước 04 · Kiểm tra, ${X?'kiểm đếm hàng lên xe':'nhận hàng'}: đủ 3 bên</h3>
+    act=`<div class="box stack"><h3>Bước 2 · Kiểm đếm ${X?'hàng lên xe':'nhận hàng'}: đủ 3 bên</h3>
     ${inp('ANDV','An ninh dịch vụ',1)}${inp('ThuKho','Thủ kho',1)}${inp('DaiDienNTP','Đại diện NTP / người giao',1)}
     ${inp('SLThucTe','Số lượng thực tế',1,'inputmode="decimal" placeholder="Theo giấy: '+esc(o.SoLuong)+' '+esc(o.DVT)+'"')}
     <p class="note">Kết quả so với giấy</p>${seg('KetQuaKiem',['Khớp giấy','Lệch'],F.KetQuaKiem==='Lệch')}
@@ -277,7 +277,7 @@ function vPhieu(){
     <button class="btn b-navy" id="luukiem">Xác nhận đã kiểm 3 bên</button></div>`;
   } else if(o.TrangThai==='DA_KIEM'){
     const opts=X?['Khớp','Không khớp']:['Thùng rỗng','Còn hàng'];
-    act=`<div class="box stack"><h3>Bước 05 · Xe ra cổng</h3>
+    act=`<div class="box stack"><h3>Bước 3 · Xe ra cổng</h3>
     <p class="note">${X?'Hàng lúc ra phải bằng hàng có sẵn lúc vào cộng hàng theo giấy xuất.':'Xe nhập ra phải rỗng thùng.'}</p>
     ${seg('KetQuaRa',opts,F.KetQuaRa===opts[1])}
     ${F.KetQuaRa===opts[1]?`<div class="stop">Không cho xe ra. Báo ngay Trưởng nhóm AT.</div>${inp('GhiChuRa','Ghi chú',1)}`:''}
@@ -293,7 +293,7 @@ function vPhieu(){
   <div class="box"><dl>
     <dt>Vào</dt><dd>${fmt(o.GioVao)} (${esc(o.BaoVeVao)})</dd>${o.GioRa?`<dt>Ra</dt><dd>${fmt(o.GioRa)} (${esc(o.BaoVeRa)})</dd>`:''}
     <dt>Chủ hàng</dt><dd>${esc(o.ChuHang)}${o.NTP?': '+esc(o.NTP):''}</dd><dt>Người đăng ký</dt><dd>${esc(o.NguoiDangKy)}</dd>
-    <dt>Số phiếu</dt><dd><b>${esc(soP(o))}</b></dd>${X?`<dt>Giấy đủ ký</dt><dd>${esc(o.DuChuKy)}</dd>`:''}
+    <dt>Số phiếu</dt><dd><b>${esc(soP(o))}</b></dd><dt>Giấy đã trình ký</dt><dd>${esc(o.DuChuKy||'–')}</dd>
     <dt>Phương tiện</dt><dd>${esc(o.LoaiXe)||'–'}</dd><dt>Tài xế</dt><dd>${esc(o.TaiXe)||'–'}${o.CCCD?' · CCCD '+esc(o.CCCD):''}</dd><dt>Hàng</dt><dd>${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)}</dd>
     ${X?`<dt>Thùng xe lúc vào</dt><dd>${esc(o.HienTrangVao)}${o.HangCoSan?': '+esc(o.HangCoSan):''}</dd>`:''}
     ${o.GioKiem?`<dt>Kiểm 3 bên</dt><dd>${esc(o.KetQuaKiem)} · SL ${esc(o.SLThucTe)} · ${esc(o.ANDV)}, ${esc(o.ThuKho)}, ${esc(o.DaiDienNTP)}${o.GhiChuKiem?' · '+esc(o.GhiChuKiem):''}</dd>`:''}
@@ -305,7 +305,7 @@ function vPhieu(){
   ${V.from==='rs'?vRsBox(o):''}
   </div>`}
 
-function vRsBox(o){return `<div class="box stack"><h3>Bước 06 · Rà soát</h3>
+function vRsBox(o){return `<div class="box stack"><h3>Rà soát (Trưởng nhóm AT)</h3>
   ${inp('GhiChuRaSoat','Ghi chú rà soát')}
   <button class="btn ${o.GioRaSoat?'b-ghost':'b-navy'}" id="luurs" data-bo="${o.GioRaSoat?1:''}">${o.GioRaSoat?'Bỏ đánh dấu đã rà soát':'Đánh dấu đã rà soát'}</button></div>`}
 
@@ -371,7 +371,7 @@ async function reportImg(o,canhBao,step,noPhotos){
   y+=150;g.fillStyle=RED;g.fillRect(P,y,W-2*P,4);y+=22;
   // Dự án + bước
   font('700',30,SERIF);g.fillStyle=NAVY;g.fillText('Dự án: '+(d.ten||DA),P,y+30);
-  const LB={vao:'BƯỚC 02–03 · XE VÀO CỔNG',kiem:'BƯỚC 04 · KIỂM TRA 3 BÊN',ra:'BƯỚC 05 · XE RA CỔNG'};
+  const LB={vao:'BƯỚC 1 · XE VÀO CỔNG',kiem:'BƯỚC 2 · KIỂM ĐẾM 3 BÊN',ra:'BƯỚC 3 · XE RA CỔNG'};
   y+=54;
   font('800',32);const bandTitle=(X?'XUẤT VT-TB  ·  ':'NHẬP VT-TB  ·  ')+LB[step];
   const sub=canhBao?('CẢNH BÁO: '+(f.join(', ')||'Bất thường')):'';
@@ -390,7 +390,7 @@ async function reportImg(o,canhBao,step,noPhotos){
   const rows=[['Giờ vào',fmtFull(o.GioVao)+(o.BaoVeVao?'  ·  BV '+o.BaoVeVao:'')]];
   if(step==='kiem'&&o.GioKiem)rows.push(['Giờ kiểm',fmtFull(o.GioKiem)]);
   if(o.GioRa&&step==='ra')rows.push(['Giờ ra',fmtFull(o.GioRa)+'  ·  ở trong '+dur(+o.GioRa-+o.GioVao)+(o.BaoVeRa?'  ·  BV '+o.BaoVeRa:'')]);
-  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy],['Phương tiện',o.LoaiXe||'–'],['Tài xế',(o.TaiXe||'–')+(o.CCCD?'  ·  CCCD '+o.CCCD:'')]);
+  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy+(o.DuChuKy==='Có'?'  ·  giấy đã trình ký đủ':'')],['Phương tiện',o.LoaiXe||'–'],['Tài xế',(o.TaiXe||'–')+(o.CCCD?'  ·  CCCD '+o.CCCD:'')]);
   if(X)rows.push(['Thùng xe lúc vào',(o.HienTrangVao||'')+(o.HangCoSan?': '+o.HangCoSan:'')]);
   rows.push(['Hàng theo giấy',String(o.HangHoa||'')],['Tổng',(o.SoLuong||'')+' '+(o.DVT||'')]);
   if(o.GioKiem&&step!=='vao')rows.push(['Kiểm 3 bên',(o.KetQuaKiem||'')+'  ·  SL thực tế '+(o.SLThucTe||'')+'\nANDV: '+(o.ANDV||'')+'\nThủ kho: '+(o.ThuKho||'')+'\nNTP: '+(o.DaiDienNTP||'')+(o.GhiChuKiem?'\nGhi chú: '+o.GhiChuKiem:'')]);
@@ -447,7 +447,7 @@ async function photoImg(o,canhBao,step){
   const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
   g.fillStyle='#fff';g.fillRect(0,0,W,H);
   const lpt=await loadImg(LOGO_PT);if(lpt){const h=96,w=lpt.width*h/lpt.height;g.drawImage(lpt,P,26,w,h)}
-  const LB={vao:'BƯỚC 02–03 · XE VÀO CỔNG',kiem:'BƯỚC 04 · KIỂM TRA 3 BÊN',ra:'BƯỚC 05 · XE RA CỔNG'};
+  const LB={vao:'BƯỚC 1 · XE VÀO CỔNG',kiem:'BƯỚC 2 · KIỂM ĐẾM 3 BÊN',ra:'BƯỚC 3 · XE RA CỔNG'};
   font('700',38,SERIF);g.fillStyle=NAVY;g.fillText('HÌNH ẢNH HIỆN TRƯỜNG',P+160,66);
   font('700',26);g.fillStyle=canhBao?RED:MUT;g.fillText((canhBao?'⚠ CẢNH BÁO · ':'')+(X?'XUẤT VT-TB · ':'NHẬP VT-TB · ')+LB[step],P+160,104);
   font('600',24);g.fillStyle=MUT;g.fillText(d.ten||DA,P+160,136);
@@ -471,7 +471,7 @@ async function showReport(id,canhBao,step){
   const o=G.phieu.find(x=>x.ID===id);if(!o)return;
   step=step||(o.GioRa?'ra':o.GioKiem?'kiem':'vao');
   wait('Đang tạo ảnh báo cáo...');let u1,u2;try{[u1,u2]=await Promise.all([reportImg(o,canhBao,step,true),photoImg(o,canhBao,step)])}catch(e){wait();toast('Không tạo được ảnh: '+e.message,1);return}wait();
-  const base=soP(o)+'_B'+({vao:3,kiem:4,ra:5}[step]);
+  const base=soP(o)+'_B'+({vao:1,kiem:2,ra:3}[step]);
   window._rep=[{u:u1,name:base+'-1'+(canhBao?'-CB':'')+'.jpg'}].concat(u2?[{u:u2,name:base+'-2'+(canhBao?'-CB':'')+'.jpg'}]:[]);
   $('#ov').innerHTML=`<div class="dlg rep"><div class="repwrap"><p class="note" style="color:#fff;margin:0 0 8px">${canhBao?'Gửi ngay 2 ảnh cảnh báo này lên nhóm Zalo và báo Trưởng nhóm AT.':'Gửi 2 ảnh báo cáo bước này lên nhóm Zalo dự án.'}</p>
   ${window._rep.map((r,i)=>`<p class="note" style="color:#fff;margin:10px 0 4px">Ảnh ${i+1}: ${i?'hình ảnh hiện trường':'nội dung'}</p><img src="${r.u}" alt="Ảnh báo cáo ${i+1}">`).join('')}
