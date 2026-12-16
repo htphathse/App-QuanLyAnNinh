@@ -420,4 +420,7 @@ function caiDat() {
   const D = duAnSheet_();
   if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có', 'Gói thầu mẫu', 'Công ty ANDV mẫu', 'Tổ trưởng mẫu']);
   phieuSheet_();
+  // Tạo sẵn Sổ nhập / Sổ xuất cho mọi dự án đang dùng (đã có thì giữ nguyên)
+  const dv = D.getDataRange().getValues(); dv.shift();
+  dv.filter(r => r[0] && String(r[4]) !== 'Không').forEach(r => { soSheet_(String(r[0]), 'NHAP'); soSheet_(String(r[0]), 'XUAT'); });
 }
