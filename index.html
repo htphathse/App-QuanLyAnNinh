@@ -44,6 +44,7 @@ textarea{min-height:64px;resize:vertical}
 .seg.bad button[aria-pressed=true]{border-color:var(--red);background:var(--soft);color:var(--red2)}
 .pick{min-height:54px;border-radius:14px;border:2px dashed var(--red);background:var(--soft);color:var(--red2);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;cursor:pointer}
 .pick input{display:none}
+.pick>span{text-align:center;line-height:1.25}.pick .hint{display:block;font-size:12px;font-weight:600;opacity:.8}
 .f.auto input{background:#FFF8D6;border-color:#E0B000}.f.auto i{font-style:normal;font-weight:500;color:#9A7400;font-size:12px}
 .docbtn{width:100%}.bsbtn{min-height:46px;font-size:15px}
 .f textarea{resize:vertical;line-height:1.45}.f.auto textarea{background:#FFF8D6;border-color:#E0B000}
@@ -174,7 +175,7 @@ async function shrink(file,M,Q,ST,LAND){const im=await decodeImg(file);if(!im)re
   let sx=0,sy=0,sw=im.width,sh=im.height;if(LAND&&sh*4>sw*3){const nh=Math.round(sw*3/4);sy=Math.round((sh-nh)/2);sh=nh}else if(LAND&&sw*3>sh*4){const nw=Math.round(sh*4/3);sx=Math.round((sw-nw)/2);sw=nw}
   const m=M||1280,k=Math.min(1,m/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const g=c.getContext('2d');g.drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);if(ST)stamp(g,c.width,c.height,ST,file);if(im.close)im.close();return c.toDataURL('image/jpeg',Q||.72)}
 const thumbs=(arr,k)=>`<div class="thumbs">${arr.map((s,i)=>`<div><img src="${esc(s)}" alt="Ảnh ${i+1}"><button type="button" data-del="${k}:${i}" aria-label="Xóa ảnh">×</button></div>`).join('')}</div>`;
-const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}">${esc(label)}${k==='AnhGiay'?'':' <small>· xoay ngang ⟲</small>'}</label>${thumbs(F[k]||[],k)}`;
+const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}"><span>${esc(label)}${k==='AnhGiay'?'':'<small class="hint">Xoay ngang điện thoại ⟲</small>'}</span></label>${thumbs(F[k]||[],k)}`;
 const seg=(k,opts,bad)=>`<div class="seg${bad?' bad':''}">${opts.map(o=>`<button type="button" data-seg="${k}" data-val="${esc(o)}" aria-pressed="${F[k]===o}">${esc(o)}</button>`).join('')}</div>`;
 const inp=(k,label,req,extra='')=>`<label class="f${F._auto&&F._auto[k]?' auto':''}"><span>${esc(label)}${req?' <b>*</b>':''}${F._auto&&F._auto[k]?' <i>· tự điền, kiểm tra lại</i>':''}</span><input id="f-${k}" data-k="${k}" value="${esc(F[k]||'')}" ${extra}></label>`;
 async function docBS(f0,fill){wait('Đang đọc biển số...');
@@ -258,7 +259,7 @@ function vVao(){
   </div>
   ${X?`<div class="box stack"><h3>3. Hiện trạng thùng xe lúc vào</h3>${seg('HienTrangVao',['Thùng rỗng','Có sẵn hàng'])}
     ${pick('AnhVao','Chụp thùng xe lúc vào (bắt buộc)')}</div>`:''}
-  ${m.length?`<p class="err">Còn thiếu: ${esc(m.join(', '))}</p>`:''}
+  <p class="err" id="miss" ${m.length?'':'hidden'}>Còn thiếu: ${esc(m.join(', '))}</p>
   <button class="btn ${X?'b-red':'b-ok'}" id="luuvao" ${m.length?'disabled':''}>Lưu và cho xe vào</button>
   </div>`}
 
@@ -522,7 +523,7 @@ document.addEventListener('change',async e=>{
   else if(t.dataset.k==='NTP'){readF();render()}
   else if(['r-tu','r-den','r-loai','r-chi'].includes(t.id)){V.r[t.id.slice(2)]=t.value;render()}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&V.v==='vao'){F[t.dataset.k]=t.value;const b=$('#luuvao');if(b){const m=missVao();b.disabled=!!m.length}}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.k&&V.v==='vao'){F[t.dataset.k]=t.value;const b=$('#luuvao');if(b){const m=missVao();b.disabled=!!m.length;const q=$('#miss');if(q){q.hidden=!m.length;q.textContent='Còn thiếu: '+m.join(', ')}}}});
 (async()=>{await load();if(DA&&!duan()&&G.duan.length===1)DA=G.duan[0].ma;if(DA)LS.set('an-da',DA);render()})();
 }
 </script>
