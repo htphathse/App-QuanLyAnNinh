@@ -247,7 +247,7 @@ function vVao(){
     ${F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
   <div class="box stack"><h3>2. Xe và hàng</h3>
-    <div class="g2"><div class="stack">${pick('AnhTongQuan','Tổng quan xe')}</div><div class="stack">${pick('AnhBienSo','Biển số xe (app tự đọc)')}</div></div>
+    <div class="g2"><div class="stack">${pick('AnhTongQuan','Tổng quan xe')}</div><div class="stack">${pick('AnhBienSo','Biển số xe')}</div></div>
     <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('LoaiXe','Tên/loại phương tiện',0,'list="loaixe" autocomplete="off"')}</div>
     <div class="g2">${inp('TaiXe','Họ tên tài xế')}${inp('CCCD','Số CCCD tài xế',0,'inputmode="numeric" autocomplete="off"')}</div>
     <datalist id="loaixe">${['Xe tải','Xe ben','Xe cẩu','Xe đầu kéo','Xe bán tải','Xe bồn bê tông','Xe bơm bê tông','Xe nâng','Xe máy'].map(u=>`<option value="${u}">`).join('')}</datalist>
@@ -519,8 +519,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
   else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');const d0=duan()||{},ST=['Phước Thành · '+(d0.ten||DA),'BV: '+(guard()||'')+(F.BienSo?' · Xe '+String(F.BienSo).toUpperCase():(V.id&&G.phieu.find(x=>x.ID===V.id)?' · Xe '+G.phieu.find(x=>x.ID===V.id).BienSo:''))];for(const f of t.files){const s=await shrink(f,0,0,ST,k!=='AnhGiay');if(s)F[k].push(s)}wait();render();
-    if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}
-    if((k==='AnhBienSo'||k==='AnhBienSoRa')&&F[k].length>n0&&f0)docBS(f0,k==='AnhBienSo')}
+    if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}}
   else if(t.dataset.k==='NTP'){readF();render()}
   else if(['r-tu','r-den','r-loai','r-chi'].includes(t.id)){V.r[t.id.slice(2)]=t.value;render()}
 });
