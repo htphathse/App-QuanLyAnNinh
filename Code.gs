@@ -8,7 +8,12 @@ const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeR
   'BienSo','TaiXe','SoGiay','DuChuKy','HangHoa','SoLuong','DVT','HienTrangVao','HangCoSan',
   'AnhGiay','AnhHang','AnhVao','ANDV','ThuKho','DaiDienNTP','SLThucTe','KetQuaKiem','GhiChuKiem','GioKiem',
   'KetQuaRa','GhiChuRa','AnhRa','Co','NguoiRaSoat','GioRaSoat','GhiChuRaSoat',
-  'AnhTongQuan','AnhBienSo','AnhBienSoRa','AnhCabin','AnhGam'];
+  'AnhTongQuan','AnhBienSo','AnhBienSoRa','AnhCabin','AnhGam','LoaiXe','CCCD'];
+// Bảng DuAn: thông tin dự án, cũng dùng điền phần đầu Sổ nhập/xuất
+const DUAN_COLS = ['Ma','Ten','NTP','BaoVe','SuDung','GoiThau','DonViANDV','ToTruongANDV'];
+// Biểu mẫu sổ (Google Sheet chuyển từ BM-QTPAT01-13/-14, thư mục AnNinhDuAn trên Drive)
+const MAU_SO = { NHAP: { id: '1nHN7GG2iVbd_XPZum4pCKARnqFpUyvukGzDQwSKVgDk', tab: 'STD Nhap', ten: 'Sổ nhập ' },
+  XUAT: { id: '1xMm36pgKr-VOA5s9pQLhVAegr5P0fWXsDi2UFvdSY5Q', tab: 'STD Xuat', ten: 'Sổ xuất ' } };
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -62,7 +67,7 @@ function setCols_(sh, row, obj) {
 }
 
 function getData_(da, days) {
-  const D = sheet_('DuAn', ['Ma', 'Ten', 'NTP', 'BaoVe', 'SuDung']);
+  const D = duAnSheet_();
   const dv = D.getDataRange().getValues(); dv.shift();
   const duan = dv.filter(r => r[0] && String(r[4]) !== 'Không').map(r => ({
     ma: String(r[0]), ten: r[1], ntp: split_(r[2]), baove: split_(r[3]) }));
@@ -71,6 +76,16 @@ function getData_(da, days) {
   const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
   const phieu = v.map(rowObj_).filter(o => o.ID && (!da || o.DuAn === da) && (o.TrangThai !== 'DA_RA' || Number(o.GioVao) >= from));
   return { duan, phieu, now: Date.now() };
+}
+function duAnSheet_() {
+  const sh = sheet_('DuAn', DUAN_COLS), n = sh.getLastColumn();
+  if (n < DUAN_COLS.length) sh.getRange(1, n + 1, 1, DUAN_COLS.length - n).setValues([DUAN_COLS.slice(n)]);
+  return sh;
+}
+function duAn_(ma) {
+  const v = duAnSheet_().getDataRange().getValues(); v.shift();
+  const r = v.find(x => String(x[0]) === String(ma)) || [];
+  const o = {}; DUAN_COLS.forEach((c, i) => o[c] = r[i] === undefined ? '' : String(r[i])); return o;
 }
 function split_(s) { return String(s || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean); }
 
@@ -132,6 +147,7 @@ function vao_(d) {
     o.AnhTongQuan = savePhotos_(d.AnhTongQuan, o, t, 'tongquan');
     o.AnhBienSo = savePhotos_(d.AnhBienSo, o, t, 'bienso');
     sh.appendRow(COLS.map(c => o[c] === undefined ? '' : o[c]));
+    if (o.Loai !== 'XUAT') try { ghiSo_(o, t); } catch (e) { console.error('Ghi sổ nhập: ' + e); }
     return { id: o.ID, so: o.SoGiay };
   } finally { lock.releaseLock(); }
 }
@@ -166,6 +182,7 @@ function ra_(d) {
     // Không khớp: giữ xe lại (chưa cho ra), chỉ ghi nhận và gắn cờ
     if (!bad) Object.assign(upd, { TrangThai: 'DA_RA', GioRa: new Date(t), BaoVeRa: d.BaoVeRa || '' });
     setCols_(sh, row, upd);
+    if (!bad && o.Loai === 'XUAT') try { ghiSo_(Object.assign(o, upd), t); } catch (e) { console.error('Ghi sổ xuất: ' + e); }
     return { id: d.ID, giuLai: bad };
   } finally { lock.releaseLock(); }
 }
@@ -292,12 +309,115 @@ function parseOcr_(t) {
   return o;
 }
 
+// ---------- Sổ theo dõi nhập / xuất VT-TB (BM-QTPAT01-13 / -14) để in, ký định kỳ ----------
+// Mỗi dự án 2 tab: "Sổ nhập <Mã>" (ghi khi xe nhập vào cổng), "Sổ xuất <Mã>" (ghi khi xe xuất ra khỏi cổng).
+// Mỗi dòng hàng trên giấy = 1 dòng sổ. Cột Tài xế ký / BVDV ký để trống, ký tay trên bản in.
+const SO_DONG1 = 7;
+function soSheet_(da, loai) {
+  const m = MAU_SO[loai === 'XUAT' ? 'XUAT' : 'NHAP'], ss = ss_(), ten = m.ten + da;
+  let sh = ss.getSheetByName(ten);
+  if (sh) return sh;
+  sh = SpreadsheetApp.openById(m.id).getSheetByName(m.tab).copyTo(ss).setName(ten);
+  const last = sh.getMaxRows();
+  if (last >= SO_DONG1) sh.getRange(SO_DONG1, 1, last - SO_DONG1 + 1, 14).clearContent();
+  const da_ = duAn_(da);
+  const nhan = (a1, v) => { const c = sh.getRange(a1); const l = String(c.getValue()).split(':')[0]; c.setValue(l + ': ' + (v || '')); };
+  nhan('A4', [da_.Ma, da_.Ten].filter(Boolean).join(' - '));
+  nhan('A5', da_.GoiThau);
+  nhan('H4', da_.DonViANDV);
+  nhan('H5', da_.ToTruongANDV);
+  sh.setFrozenRows(6); // in: lặp lại 6 dòng đầu mỗi trang
+  return sh;
+}
+// Dòng hàng từ ô HangHoa: "1. Tên: 100 Cây" (nhiều dòng) hoặc 1 dòng + SoLuong/DVT
+function dongHang_(o) {
+  const lines = String(o.HangHoa || '').split('\n').map(x => x.trim()).filter(Boolean);
+  const out = [];
+  lines.forEach(l => {
+    const m = l.match(/^\s*\d+[.)]\s*(.+?)\s*:\s*([\d.,]+)\s*(.*)$/);
+    if (m) out.push({ ten: m[1], sl: soVN_(m[2]), dvt: m[3] });
+    else out.push({ ten: l.replace(/^\s*\d+[.)]\s*/, ''), sl: null, dvt: '' });
+  });
+  if (out.length === 1 && out[0].sl === null) { out[0].sl = soVN_(o.SoLuong); out[0].dvt = o.DVT || ''; }
+  if (!out.length) out.push({ ten: '', sl: soVN_(o.SoLuong), dvt: o.DVT || '' });
+  return out;
+}
+function soVN_(v) {
+  let s = String(v === undefined || v === null ? '' : v).trim();
+  if (!s) return null;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // 1.000 = một nghìn
+  s = s.replace(',', '.');
+  const n = Number(s); return isNaN(n) ? null : n;
+}
+function slChu_(n) {
+  if (n === null || n === undefined) return '';
+  const chu = docSo_(n);
+  return String(n).replace('.', ',') + ' (' + chu.charAt(0).toUpperCase() + chu.slice(1) + ')';
+}
+// Đọc số thành chữ tiếng Việt (số nguyên và phần thập phân)
+function docSo_(n) {
+  const cs = ['không','một','hai','ba','bốn','năm','sáu','bảy','tám','chín'];
+  const ba = (x, du) => {
+    const t = Math.floor(x / 100), c = Math.floor(x % 100 / 10), d = x % 10, r = [];
+    if (du || t) r.push(cs[t] + ' trăm');
+    if (c > 1) r.push(cs[c] + ' mươi'); else if (c === 1) r.push('mười'); else if (d && (du || t)) r.push('lẻ');
+    if (d) r.push(d === 1 && c > 1 ? 'mốt' : d === 5 && c ? 'lăm' : d === 4 && c > 1 ? 'tư' : cs[d]);
+    return r.join(' ');
+  };
+  const nguyen = (x) => {
+    if (x === 0) return 'không';
+    const dv = ['', ' nghìn', ' triệu', ' tỷ'], g = [];
+    while (x > 0) { g.push(x % 1000); x = Math.floor(x / 1000); }
+    const r = [];
+    for (let i = g.length - 1; i >= 0; i--) if (g[i]) r.push(ba(g[i], i < g.length - 1) + dv[i % 4] + (i >= 4 && i % 4 === 0 ? '' : ''));
+    return r.join(' ').replace(/\s+/g, ' ').trim();
+  };
+  const s = String(n).split('.');
+  let out = nguyen(parseInt(s[0], 10) || 0);
+  if (s[1]) out += ' phẩy ' + (/^0/.test(s[1]) ? s[1].split('').map(c => cs[c]).join(' ') : nguyen(parseInt(s[1], 10)));
+  return out;
+}
+function ghiSo_(o, t) {
+  const loai = o.Loai === 'XUAT' ? 'XUAT' : 'NHAP';
+  const sh = soSheet_(o.DuAn, loai);
+  const tg = loai === 'XUAT' ? (o.GioRa || t) : (o.GioVao || t);
+  const gio = Utilities.formatDate(new Date(Number(tg) || tg), TZ, 'dd/MM/yyyy HH:mm');
+  const dv = o.ChuHang === 'NTP' ? (o.NTP || 'NTP') : 'BCH Phước Thành';
+  const ghiChu = [o.Co, o.KetQuaKiem === 'Lệch' ? 'Lệch khi kiểm: ' + (o.GhiChuKiem || '') : ''].filter(Boolean).join('; ');
+  // dòng trống đầu tiên từ dòng 7 (theo cột STT)
+  const n = Math.max(sh.getLastRow() - SO_DONG1 + 1, 0);
+  const stt = n ? sh.getRange(SO_DONG1, 1, n, 1).getValues().map(r => r[0]) : [];
+  let row = SO_DONG1 + stt.length; while (row > SO_DONG1 && stt[row - SO_DONG1 - 1] === '') row--;
+  let so = 0; stt.forEach(x => { if (typeof x === 'number') so = Math.max(so, x); });
+  const hang = dongHang_(o);
+  const can = row + hang.length - 1;
+  if (can > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), can - sh.getMaxRows());
+  const mau = sh.getRange(SO_DONG1, 1, 1, 14);
+  const vals = hang.map((h, i) => [so + i + 1, gio, dv, o.LoaiXe || '', o.BienSo || '', h.ten, h.dvt, slChu_(h.sl),
+    o.SoGiay || '', o.TaiXe || '', o.CCCD ? "'" + o.CCCD : '', '', '', i === 0 ? ghiChu : '']);
+  const rg = sh.getRange(row, 1, vals.length, 14);
+  if (row > SO_DONG1) { mau.copyTo(rg, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); sh.setRowHeights(row, vals.length, sh.getRowHeight(SO_DONG1)); }
+  rg.setValues(vals);
+  rg.setWrap(true);
+}
+// Chạy tay khi cần: dựng lại toàn bộ sổ nhập/xuất từ tab Phieu (xóa các tab "Sổ ..." cũ rồi ghi lại)
+function taoLaiSo() {
+  const ss = ss_();
+  ss.getSheets().forEach(s => { if (/^Sổ (nhập|xuất) /.test(s.getName())) ss.deleteSheet(s); });
+  const sh = phieuSheet_();
+  const v = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
+  const ds = v.map(rowObj_).filter(o => o.ID && (o.Loai !== 'XUAT' || o.TrangThai === 'DA_RA'));
+  ds.sort((a, b) => (a.Loai === 'XUAT' ? Number(a.GioRa) : Number(a.GioVao)) - (b.Loai === 'XUAT' ? Number(b.GioRa) : Number(b.GioVao)));
+  ds.forEach(o => ghiSo_(o, Date.now()));
+  return ds.length;
+}
+
 // Chạy 1 lần trong trình soạn thảo để tạo các tab và dữ liệu mẫu
 function caiDat() {
   // ID Sheet và thư mục ảnh trên Drive htphathse (tạo 2026-12-15); đổi ở đây nếu chuyển nơi lưu
   if (!P.getProperty('SHEET_ID')) P.setProperty('SHEET_ID', '1ZjQx3lbMtir87Ix-yHTYKLd190Avj9C1zJUBg8WJ8FY');
   if (!P.getProperty('FOLDER_ID')) P.setProperty('FOLDER_ID', '1C31zpAjfMBWh7t5uVlVFZoW6clk2beoj');
-  const D = sheet_('DuAn', ['Ma', 'Ten', 'NTP', 'BaoVe', 'SuDung']);
-  if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có']);
+  const D = duAnSheet_();
+  if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có', 'Gói thầu mẫu', 'Công ty ANDV mẫu', 'Tổ trưởng mẫu']);
   phieuSheet_();
 }

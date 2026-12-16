@@ -219,7 +219,7 @@ function vHome(){
   <button class="btn b-ghost" data-go="rasoat">Rà soát, đối chiếu (Trưởng nhóm AT)</button>
   </div>`}
 
-function newF(loai){F={Loai:loai,ChuHang:'',NTP:'',NguoiDangKy:'',BienSo:'',TaiXe:'',SoGiay:'',HangHoa:'',SoLuong:'',DVT:'',DuChuKy:'',HienTrangVao:'',HangCoSan:'',AnhGiay:[],AnhHang:[],AnhVao:[],AnhTongQuan:[],AnhBienSo:[]}}
+function newF(loai){F={Loai:loai,ChuHang:'',NTP:'',NguoiDangKy:'',BienSo:'',LoaiXe:'',TaiXe:'',CCCD:'',SoGiay:'',HangHoa:'',SoLuong:'',DVT:'',DuChuKy:'',HienTrangVao:'',HangCoSan:'',AnhGiay:[],AnhHang:[],AnhVao:[],AnhTongQuan:[],AnhBienSo:[]}}
 function missVao(){const m=[];if(F.Loai==='XUAT'&&F.DuChuKy!=='Có')m.push('xác nhận giấy đủ chữ ký');
   if(!F.ChuHang)m.push('chủ hàng');if(F.ChuHang==='NTP'&&!F.NTP)m.push('tên NTP');if(!F.NguoiDangKy.trim())m.push('người đăng ký');if(!F.BienSo.trim())m.push('biển số');
   if(!F.HangHoa.trim())m.push('hàng hóa');if(!F.SoLuong.trim())m.push('số lượng');if(!F.AnhGiay.length)m.push('ảnh giấy');
@@ -242,7 +242,9 @@ function vVao(){
   </div>
   <div class="box stack"><h3>2. Xe và hàng</h3>
     <div class="g2"><div class="stack">${pick('AnhTongQuan','Tổng quan xe')}</div><div class="stack">${pick('AnhBienSo','Biển số xe (app tự đọc)')}</div></div>
-    <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('TaiXe','Tài xế')}</div>
+    <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('LoaiXe','Tên/loại phương tiện',0,'list="loaixe" autocomplete="off"')}</div>
+    <div class="g2">${inp('TaiXe','Họ tên tài xế')}${inp('CCCD','Số CCCD tài xế',0,'inputmode="numeric" autocomplete="off"')}</div>
+    <datalist id="loaixe">${['Xe tải','Xe ben','Xe cẩu','Xe đầu kéo','Xe bán tải','Xe bồn bê tông','Xe bơm bê tông','Xe nâng','Xe máy'].map(u=>`<option value="${u}">`).join('')}</datalist>
     ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
     <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
     <datalist id="dvt">${['tấn','kg','m³','tấm','bộ','cái','cuộn','bao','cây','chuyến'].map(u=>`<option value="${u}">`).join('')}</datalist>
@@ -286,7 +288,7 @@ function vPhieu(){
     <dt>Vào</dt><dd>${fmt(o.GioVao)} (${esc(o.BaoVeVao)})</dd>${o.GioRa?`<dt>Ra</dt><dd>${fmt(o.GioRa)} (${esc(o.BaoVeRa)})</dd>`:''}
     <dt>Chủ hàng</dt><dd>${esc(o.ChuHang)}${o.NTP?': '+esc(o.NTP):''}</dd><dt>Người đăng ký</dt><dd>${esc(o.NguoiDangKy)}</dd>
     <dt>Số phiếu</dt><dd><b>${esc(soP(o))}</b></dd>${X?`<dt>Giấy đủ ký</dt><dd>${esc(o.DuChuKy)}</dd>`:''}
-    <dt>Tài xế</dt><dd>${esc(o.TaiXe)||'–'}</dd><dt>Hàng</dt><dd>${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)}</dd>
+    <dt>Phương tiện</dt><dd>${esc(o.LoaiXe)||'–'}</dd><dt>Tài xế</dt><dd>${esc(o.TaiXe)||'–'}${o.CCCD?' · CCCD '+esc(o.CCCD):''}</dd><dt>Hàng</dt><dd>${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)}</dd>
     ${X?`<dt>Thùng xe lúc vào</dt><dd>${esc(o.HienTrangVao)}${o.HangCoSan?': '+esc(o.HangCoSan):''}</dd>`:''}
     ${o.GioKiem?`<dt>Kiểm 3 bên</dt><dd>${esc(o.KetQuaKiem)} · SL ${esc(o.SLThucTe)} · ${esc(o.ANDV)}, ${esc(o.ThuKho)}, ${esc(o.DaiDienNTP)}${o.GhiChuKiem?' · '+esc(o.GhiChuKiem):''}</dd>`:''}
     ${o.KetQuaRa?`<dt>Lúc ra</dt><dd>${esc(o.KetQuaRa)}${o.GhiChuRa?' · '+esc(o.GhiChuRa):''}</dd>`:''}
@@ -375,7 +377,7 @@ async function reportImg(o,canhBao,step,noPhotos){
   const rows=[['Giờ vào',fmtFull(o.GioVao)+(o.BaoVeVao?'  ·  BV '+o.BaoVeVao:'')]];
   if(step==='kiem'&&o.GioKiem)rows.push(['Giờ kiểm',fmtFull(o.GioKiem)]);
   if(o.GioRa&&step==='ra')rows.push(['Giờ ra',fmtFull(o.GioRa)+'  ·  ở trong '+dur(+o.GioRa-+o.GioVao)+(o.BaoVeRa?'  ·  BV '+o.BaoVeRa:'')]);
-  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy],['Tài xế',o.TaiXe||'–']);
+  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy],['Phương tiện',o.LoaiXe||'–'],['Tài xế',(o.TaiXe||'–')+(o.CCCD?'  ·  CCCD '+o.CCCD:'')]);
   if(X)rows.push(['Thùng xe lúc vào',(o.HienTrangVao||'')+(o.HangCoSan?': '+o.HangCoSan:'')]);
   rows.push(['Hàng theo giấy',String(o.HangHoa||'')],['Tổng',(o.SoLuong||'')+' '+(o.DVT||'')]);
   if(o.GioKiem&&step!=='vao')rows.push(['Kiểm 3 bên',(o.KetQuaKiem||'')+'  ·  SL thực tế '+(o.SLThucTe||'')+'\nANDV: '+(o.ANDV||'')+'\nThủ kho: '+(o.ThuKho||'')+'\nNTP: '+(o.DaiDienNTP||'')+(o.GhiChuKiem?'\nGhi chú: '+o.GhiChuKiem:'')]);
