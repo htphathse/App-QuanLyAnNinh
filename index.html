@@ -166,9 +166,14 @@ function stamp(g,w,h,lines,file){
   g.font='600 '+f2+'px system-ui,Arial';L.slice(1).forEach((x,i)=>g.fillText(x,w-padd,h-bh+padd+f1+f2*0.3+i*f2*1.3));
   g.shadowBlur=0;
 }
-function shrink(file,M,Q,ST){return new Promise(res=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const m=M||1280,k=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);if(ST)stamp(g,c.width,c.height,ST,file);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',Q||.72))};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
+// Ảnh hiện trường (LAND): luôn ra khổ ngang 4:3; chụp đứng thì cắt giữa thành ngang. Ảnh giấy giữ nguyên.
+async function decodeImg(file){try{if(window.createImageBitmap)return await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){}
+  return new Promise(res=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);res(null)};im.src=u})}
+async function shrink(file,M,Q,ST,LAND){const im=await decodeImg(file);if(!im)return null;
+  let sx=0,sy=0,sw=im.width,sh=im.height;if(LAND&&sh*4>sw*3){const nh=Math.round(sw*3/4);sy=Math.round((sh-nh)/2);sh=nh}else if(LAND&&sw*3>sh*4){const nw=Math.round(sh*4/3);sx=Math.round((sw-nw)/2);sw=nw}
+  const m=M||1280,k=Math.min(1,m/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const g=c.getContext('2d');g.drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);if(ST)stamp(g,c.width,c.height,ST,file);if(im.close)im.close();return c.toDataURL('image/jpeg',Q||.72)}
 const thumbs=(arr,k)=>`<div class="thumbs">${arr.map((s,i)=>`<div><img src="${esc(s)}" alt="Ảnh ${i+1}"><button type="button" data-del="${k}:${i}" aria-label="Xóa ảnh">×</button></div>`).join('')}</div>`;
-const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}">${esc(label)}</label>${thumbs(F[k]||[],k)}`;
+const pick=(k,label)=>`<label class="pick"><input type="file" accept="image/*" capture="environment" multiple data-up="${k}">${esc(label)}${k==='AnhGiay'?'':' <small>· xoay ngang ⟲</small>'}</label>${thumbs(F[k]||[],k)}`;
 const seg=(k,opts,bad)=>`<div class="seg${bad?' bad':''}">${opts.map(o=>`<button type="button" data-seg="${k}" data-val="${esc(o)}" aria-pressed="${F[k]===o}">${esc(o)}</button>`).join('')}</div>`;
 const inp=(k,label,req,extra='')=>`<label class="f${F._auto&&F._auto[k]?' auto':''}"><span>${esc(label)}${req?' <b>*</b>':''}${F._auto&&F._auto[k]?' <i>· tự điền, kiểm tra lại</i>':''}</span><input id="f-${k}" data-k="${k}" value="${esc(F[k]||'')}" ${extra}></label>`;
 async function docBS(f0,fill){wait('Đang đọc biển số...');
@@ -502,7 +507,7 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='bv'){LS.set('an-bv-'+DA,t.value);render()}
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
-  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');const d0=duan()||{},ST=['Phước Thành · '+(d0.ten||DA),'BV: '+(guard()||'')+(F.BienSo?' · Xe '+String(F.BienSo).toUpperCase():(V.id&&G.phieu.find(x=>x.ID===V.id)?' · Xe '+G.phieu.find(x=>x.ID===V.id).BienSo:''))];for(const f of t.files){const s=await shrink(f,0,0,ST);if(s)F[k].push(s)}wait();render();
+  else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');const d0=duan()||{},ST=['Phước Thành · '+(d0.ten||DA),'BV: '+(guard()||'')+(F.BienSo?' · Xe '+String(F.BienSo).toUpperCase():(V.id&&G.phieu.find(x=>x.ID===V.id)?' · Xe '+G.phieu.find(x=>x.ID===V.id).BienSo:''))];for(const f of t.files){const s=await shrink(f,0,0,ST,k!=='AnhGiay');if(s)F[k].push(s)}wait();render();
     if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}
     if((k==='AnhBienSo'||k==='AnhBienSoRa')&&F[k].length>n0&&f0)docBS(f0,k==='AnhBienSo')}
   else if(t.dataset.k==='NTP'){readF();render()}
