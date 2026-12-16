@@ -10,7 +10,7 @@ const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeR
   'KetQuaRa','GhiChuRa','AnhRa','Co','NguoiRaSoat','GioRaSoat','GhiChuRaSoat',
   'AnhTongQuan','AnhBienSo','AnhBienSoRa','AnhCabin','AnhGam','LoaiXe','CCCD'];
 // Bảng DuAn: thông tin dự án, cũng dùng điền phần đầu Sổ nhập/xuất
-const DUAN_COLS = ['Ma','Ten','NTP','BaoVe','SuDung','GoiThau','DonViANDV','ToTruongANDV','FileDuLieu'];
+const DUAN_COLS = ['Ma','Ten','NTP','BaoVe','SuDung','GoiThau','DonViANDV','ToTruongANDV','FileDuLieu','TNAT','PIN_TNAT'];
 // Biểu mẫu sổ (Google Sheet chuyển từ BM-QTPAT01-13/-14, thư mục AnNinhDuAn trên Drive)
 const MAU_SO = { NHAP: { id: '1nHN7GG2iVbd_XPZum4pCKARnqFpUyvukGzDQwSKVgDk', tab: 'STD Nhap', ten: 'Sổ nhập ' },
   XUAT: { id: '1xMm36pgKr-VOA5s9pQLhVAegr5P0fWXsDi2UFvdSY5Q', tab: 'STD Xuat', ten: 'Sổ xuất ' } };
@@ -35,7 +35,7 @@ function doPost(e) {
     else if (b.action === 'ra') r = ra_(d);
     else if (b.action === 'rasoat') r = raSoat_(d);
     else if (b.action === 'doc') r = docGiay_(d);
-    else if (b.action === 'pin') r = { ok: !P.getProperty('PIN_TNAT') || String(d.pin) === P.getProperty('PIN_TNAT') };
+    else if (b.action === 'pin') r = kiemPin_(d.DuAn, d.pin);
     else throw new Error('Yêu cầu không hợp lệ');
     return json_({ ok: true, data: r });
   } catch (err) { return json_({ ok: false, error: String(err && err.message || err) }); }
@@ -317,9 +317,21 @@ function ra_(d) {
     return { id: d.ID, giuLai: bad };
   } finally { lock.releaseLock(); }
 }
+// PIN rà soát: mỗi dự án 1 PIN riêng cho TNAT (tab DuAn, cột TNAT + PIN_TNAT).
+// Script Property PIN_TNAT (nếu đặt) là PIN quản trị, mở được mọi dự án.
+function kiemPin_(da, pin) {
+  pin = String(pin || '').trim();
+  const qt = P.getProperty('PIN_TNAT');
+  if (qt && pin === qt) return { ok: true, ten: '' };
+  const o = da ? duAn_(da) : {};
+  const rieng = String(o.PIN_TNAT || '').trim();
+  if (rieng) return pin === rieng ? { ok: true, ten: o.TNAT || '' } : { ok: false };
+  return { ok: !qt };
+}
 function raSoat_(d) {
-  const pin = P.getProperty('PIN_TNAT');
-  if (pin && String(d.pin) !== pin) throw new Error('Sai mã PIN');
+  const k = kiemPin_(d.DuAn, d.pin);
+  if (!k.ok) throw new Error('Sai mã PIN');
+  if (k.ten) d.NguoiRaSoat = k.ten;
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const [sh, row] = timPhieu_(d);

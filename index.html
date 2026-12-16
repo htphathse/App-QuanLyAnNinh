@@ -311,7 +311,7 @@ function vRsBox(o){return `<div class="box stack"><h3>Bước 06 · Rà soát</h
 function vRaSoat(){
   if(PIN===null)return `<div class="stack"><h2>Rà soát, đối chiếu</h2><p class="note">Dành cho Trưởng nhóm An toàn.</p>
     <label class="f">Mã PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off"></label>
-    <label class="f">Tên người rà soát<input id="rsname" value="${esc(LS.get('an-rs',''))}"></label>
+    <label class="f">Tên người rà soát <small>(có PIN riêng thì app tự điền)</small><input id="rsname" value="${esc(LS.get('an-rs',''))}"></label>
     <button class="btn b-navy" id="okpin">Mở trang rà soát</button></div>`;
   const R=V.r||(V.r={tu:ymd(new Date(Date.now()-6*86400000)),den:ymd(new Date()),loai:'',chi:'co'});
   const L=pList().filter(o=>{const d=ymd(new Date(+o.GioVao));const f=flags(o);
@@ -499,8 +499,8 @@ document.addEventListener('click',async e=>{
     if(!bad){const mm=[['AnhBienSoRa','biển số'],['AnhCabin','cabin'],['AnhGam','gầm xe']].filter(([k])=>!(F[k]||[]).length).map(x=>x[1]);if(mm.length){toast('Chụp thêm ảnh: '+mm.join(', '),1);return}}
     wait('Đang lưu...');try{const r=await api('ra',{ID:V.id,DuAn:daOf(V.id),KetQuaRa:F.KetQuaRa,GhiChuRa:F.GhiChuRa||'',AnhRa:F.AnhRa,AnhBienSoRa:F.AnhBienSoRa||[],AnhCabin:F.AnhCabin||[],AnhGam:F.AnhGam||[],BaoVeRa:guard()});wait();
       toast(r.giuLai?'Đã ghi nhận. Giữ xe lại, báo Trưởng nhóm AT.':'Xe '+o.BienSo+' đã ra.',r.giuLai);const pid=V.id;await load();if(r.giuLai){F={};render()}else go('home');showReport(pid,!!r.giuLai,'ra')}catch(err){wait();toast(err.message,1)}}
-  else if(t.id==='okpin'){const pin=$('#pin').value,nm=$('#rsname').value.trim();if(!nm){toast('Nhập tên người rà soát',1);return}
-    try{const r=await api('pin',{pin});if(!r.ok){toast('Sai mã PIN',1);return}PIN=pin;LS.set('an-rs',nm);render()}catch(err){toast(err.message,1)}}
+  else if(t.id==='okpin'){const pin=$('#pin').value,nm=$('#rsname').value.trim();
+    try{const r=await api('pin',{pin,DuAn:DA});if(!r.ok){toast('Sai mã PIN',1);return}const ten=r.ten||nm;if(!ten){toast('Nhập tên người rà soát',1);return}PIN=pin;LS.set('an-rs',ten);toast('Xin chào '+ten);render()}catch(err){toast(err.message,1)}}
   else if(t.id==='luurs'){readF();wait('Đang lưu...');try{await api('rasoat',{ID:V.id,DuAn:daOf(V.id),pin:PIN,NguoiRaSoat:LS.get('an-rs',''),GhiChuRaSoat:F.GhiChuRaSoat||'',bo:!!t.dataset.bo});wait();toast('Đã cập nhật');await load();go('rasoat')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='copy'){try{await navigator.clipboard.writeText(tsv());toast('Đã chép. Mở Excel và dán.')}catch(_){toast('Trình duyệt chặn chép',1)}}
 });
