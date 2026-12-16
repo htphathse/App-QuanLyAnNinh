@@ -58,14 +58,15 @@ function ssDa_(da) {
   const D = duAnSheet_(), v = D.getDataRange().getValues();
   const i = v.findIndex((x, k) => k > 0 && String(x[0]) === da);
   if (i < 0) throw new Error('Không có dự án ' + da + ' trong tab DuAn');
-  const cId = DUAN_COLS.indexOf('FileDuLieu') + 1, id = String(v[i][cId - 1] || '').replace(/.*\/d\/([\w-]+).*/, '$1').trim();
+  const cId = DUAN_COLS.indexOf('FileDuLieu') + 1, cell = D.getRange(i + 1, cId);
+  const id = String(cell.getRichTextValue().getLinkUrl() || v[i][cId - 1] || '').replace(/.*\/d\/([\w-]+).*/, '$1').trim();
   let ss = null;
   if (id) try { ss = SpreadsheetApp.openById(id); } catch (e) { ss = null; }
   if (!ss) {
     ss = SpreadsheetApp.create('AN NINH - ' + [da, v[i][1]].filter((x, k, A) => x && A.indexOf(x) === k).join(' - '));
     const f = folderPath_(da, Date.now(), '', true);
     DriveApp.getFileById(ss.getId()).moveTo(f);
-    D.getRange(i + 1, cId).setValue(ss.getUrl());
+    cell.setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Mở file').setLinkUrl(ss.getUrl()).build());
   }
   SS_CACHE[da] = ss;
   return ss;
@@ -158,7 +159,7 @@ function dinhDangPhieu_(sh) {
 }
 function phieuRows_(sh) {
   const n = sh.getLastRow() - DATA1 + 1;
-  return n > 0 ? sh.getRange(DATA1, 1, n, COLS.length).getValues() : [];
+  return n > 0 ? docVung_(sh.getRange(DATA1, 1, n, COLS.length)) : [];
 }
 function rowObj_(r) { const o = {}; COLS.forEach((c, i) => o[c] = r[i] instanceof Date ? r[i].getTime() : r[i]); return o; }
 // Tìm phiếu: theo d.DuAn nếu có, không thì dò qua các dự án
@@ -235,13 +236,28 @@ function driveId_(s) { const m = String(s).match(/\/d\/([\w-]+)/); return m ? m[
 // Ô ảnh trong tab Phieu: mỗi dòng 1 link, bấm mở ảnh trên Drive
 function linkAnh_(sh, row) {
   ANH_COLS.forEach(k => {
-    const c = sh.getRange(row, COLS.indexOf(k) + 1), v = String(c.getValue() || '').trim();
-    if (!v) return;
-    const lines = v.split('\n').filter(Boolean).map(x => /^https?:/.test(x) ? x : driveUrl_(x));
-    const txt = lines.join('\n'), b = SpreadsheetApp.newRichTextValue().setText(txt);
-    let at = 0; lines.forEach(l => { b.setLinkUrl(at, at + l.length, l); at += l.length + 1; });
+    const c = sh.getRange(row, COLS.indexOf(k) + 1);
+    const urls = linkO_(c.getRichTextValue(), c.getValue());
+    if (!urls.length) return;
+    // Hiển thị gọn: "Ảnh 1", "Ảnh 2"... mỗi chữ gắn link ảnh trên Drive
+    const lb = urls.map((u, i) => 'Ảnh ' + (i + 1)), txt = lb.join('\n'), b = SpreadsheetApp.newRichTextValue().setText(txt);
+    let at = 0; lb.forEach((l, i) => { b.setLinkUrl(at, at + l.length, urls[i]); at += l.length + 1; });
     c.setRichTextValue(b.build());
   });
+}
+// Lấy các link trong 1 ô: ưu tiên link gắn trên chữ, không có thì đọc chữ (link hoặc mã ảnh)
+function linkO_(rt, val) {
+  const out = [];
+  if (rt) rt.getRuns().forEach(x => { const u = x.getLinkUrl(); if (u && out.indexOf(u) < 0) out.push(u); });
+  if (out.length) return out;
+  return String(val || '').split('\n').map(x => x.trim()).filter(x => x && !/^Ảnh \d+$/.test(x)).map(x => /^https?:/.test(x) ? x : driveUrl_(x));
+}
+// Đọc dữ liệu phiếu: cột ảnh trả về link thật (mỗi dòng 1 link), không phải chữ "Ảnh 1"
+function docVung_(rg) {
+  const v = rg.getValues(), rt = rg.getRichTextValues();
+  const idx = ANH_COLS.map(k => COLS.indexOf(k));
+  v.forEach((row, i) => idx.forEach(j => { if (row[j] !== '' && row[j] !== null) row[j] = linkO_(rt[i][j], row[j]).join('\n'); }));
+  return v;
 }
 // Chạy tay 1 lần: đổi mã ảnh cũ trong tab Phieu thành link bấm được
 function doiLinkAnh() {
@@ -285,7 +301,7 @@ function kiem_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const [sh, row] = timPhieu_(d);
-    const o = rowObj_(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
+    const o = rowObj_(docVung_(sh.getRange(row, 1, 1, COLS.length))[0]);
     if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra, không sửa được');
     const co = d.KetQuaKiem === 'Lệch' ? addFlag_(o.Co, 'Lệch khi kiểm 3 bên') : o.Co;
     setCols_(sh, row, { ANDV: d.ANDV, ThuKho: d.ThuKho, DaiDienNTP: d.DaiDienNTP, SLThucTe: d.SLThucTe,
@@ -297,7 +313,7 @@ function ra_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const [sh, row] = timPhieu_(d);
-    const o = rowObj_(sh.getRange(row, 1, 1, COLS.length).getValues()[0]);
+    const o = rowObj_(docVung_(sh.getRange(row, 1, 1, COLS.length))[0]);
     if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra rồi');
     if (o.TrangThai !== 'DA_KIEM') throw new Error('Chưa kiểm tra đủ 3 bên (bước 04)');
     const t = Date.now();
@@ -566,6 +582,17 @@ function caiDat() {
   // Mỗi dự án: tạo file riêng (Phieu, Sổ nhập, Sổ xuất) nếu chưa có
   maDuAn_().forEach(da => { phieuSheet_(da); soSheet_(da, 'NHAP'); soSheet_(da, 'XUAT'); });
   chuyenDuLieuCu_();
+  rutGonLink();
+}
+// Đổi link dài thành chữ ngắn bấm được: cột FileDuLieu (tab DuAn) = "Mở file", cột ảnh (tab Phieu) = "Ảnh 1, Ảnh 2"
+function rutGonLink() {
+  maDuAn_().forEach(da => ssDa_(da));
+  const D = duAnSheet_(), c = DUAN_COLS.indexOf('FileDuLieu') + 1;
+  for (let r = 2; r <= D.getLastRow(); r++) {
+    const cell = D.getRange(r, c), u = cell.getRichTextValue().getLinkUrl() || String(cell.getValue() || '');
+    if (/^https?:/.test(u)) cell.setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Mở file').setLinkUrl(u).build());
+  }
+  doiLinkAnh();
 }
 // Bản cũ ghi mọi dự án vào tab Phieu của file chính: chuyển sang file từng dự án, rồi đổi tên tab cũ
 function chuyenDuLieuCu_() {
