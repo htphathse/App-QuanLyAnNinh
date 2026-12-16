@@ -7,7 +7,8 @@ const P = PropertiesService.getScriptProperties();
 const COLS = ['ID','DuAn','Loai','TrangThai','GioVao','GioRa','BaoVeVao','BaoVeRa','ChuHang','NTP','NguoiDangKy',
   'BienSo','TaiXe','SoGiay','DuChuKy','HangHoa','SoLuong','DVT','HienTrangVao','HangCoSan',
   'AnhGiay','AnhHang','AnhVao','ANDV','ThuKho','DaiDienNTP','SLThucTe','KetQuaKiem','GhiChuKiem','GioKiem',
-  'KetQuaRa','GhiChuRa','AnhRa','Co','NguoiRaSoat','GioRaSoat','GhiChuRaSoat'];
+  'KetQuaRa','GhiChuRa','AnhRa','Co','NguoiRaSoat','GioRaSoat','GhiChuRaSoat',
+  'AnhTongQuan','AnhBienSo','AnhBienSoRa','AnhCabin','AnhGam'];
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -43,7 +44,13 @@ function sheet_(name, head) {
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); }
   return sh;
 }
-function phieuSheet_() { return sheet_('Phieu', COLS); }
+function phieuSheet_() {
+  const sh = sheet_('Phieu', COLS);
+  // Bổ sung cột mới vào tiêu đề nếu sheet tạo từ bản cũ
+  const n = sh.getLastColumn();
+  if (n < COLS.length) sh.getRange(1, n + 1, 1, COLS.length - n).setValues([COLS.slice(n)]);
+  return sh;
+}
 function rowObj_(r) { const o = {}; COLS.forEach((c, i) => o[c] = r[i] instanceof Date ? r[i].getTime() : r[i]); return o; }
 function findRow_(sh, id) {
   const ids = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues();
@@ -113,6 +120,8 @@ function vao_(d) {
     o.AnhGiay = savePhotos_(d.AnhGiay, d.DuAn, t, fname_(o, t, 'giay'));
     o.AnhHang = savePhotos_(d.AnhHang, d.DuAn, t, fname_(o, t, 'hang'));
     o.AnhVao = savePhotos_(d.AnhVao, d.DuAn, t, fname_(o, t, 'xevao'));
+    o.AnhTongQuan = savePhotos_(d.AnhTongQuan, d.DuAn, t, fname_(o, t, 'tongquan'));
+    o.AnhBienSo = savePhotos_(d.AnhBienSo, d.DuAn, t, fname_(o, t, 'bienso'));
     phieuSheet_().appendRow(COLS.map(c => o[c] === undefined ? '' : o[c]));
     return { id: o.ID };
   } finally { lock.releaseLock(); }
@@ -143,6 +152,8 @@ function ra_(d) {
     if (bad) co = addFlag_(co, o.Loai === 'XUAT' ? 'Hàng lúc ra không khớp' : 'Xe nhập ra còn hàng');
     if (t - Number(o.GioVao) > 4 * 3600000) co = addFlag_(co, 'Ở trong quá 4 giờ');
     const upd = { KetQuaRa: d.KetQuaRa, GhiChuRa: d.GhiChuRa || '', AnhRa: [o.AnhRa, anh].filter(Boolean).join('\n'), Co: co };
+    [['AnhBienSoRa', 'biensora'], ['AnhCabin', 'cabin'], ['AnhGam', 'gam']].forEach(([k, n]) => {
+      const v = savePhotos_(d[k], o.DuAn, t, fname_(o, t, n)); if (v) upd[k] = [o[k], v].filter(Boolean).join('\n'); });
     // Không khớp: giữ xe lại (chưa cho ra), chỉ ghi nhận và gắn cờ
     if (!bad) Object.assign(upd, { TrangThai: 'DA_RA', GioRa: new Date(t), BaoVeRa: d.BaoVeRa || '' });
     setCols_(sh, row, upd);
