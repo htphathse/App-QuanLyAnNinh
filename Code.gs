@@ -75,17 +75,19 @@ function getData_(da, days) {
 function split_(s) { return String(s || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean); }
 
 // ---------- Ảnh: Drive / An ninh cổng - Nhập xuất / Dự án / Năm / Tháng ----------
-function folderPath_(da, t) {
+function folderPath_(da, t, so) {
   let f = DriveApp.getFolderById(P.getProperty('FOLDER_ID'));
   const d = new Date(t);
-  [da, Utilities.formatDate(d, TZ, 'yyyy'), Utilities.formatDate(d, TZ, 'MM')].forEach(n => {
+  // Dự án / Năm / Tháng / Số phiếu (mỗi phiếu 1 thư mục ảnh)
+  [da, Utilities.formatDate(d, TZ, 'yyyy'), Utilities.formatDate(d, TZ, 'MM'), so].filter(Boolean).forEach(n => {
     const it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n);
   });
   return f;
 }
-function savePhotos_(list, da, t, base) {
+function savePhotos_(list, o, t, kind) {
   if (!list || !list.length) return '';
-  const f = folderPath_(da, t);
+  const so = o.SoGiay || '', f = folderPath_(o.DuAn, Number(o.GioVao) || t, so);
+  const base = (so || Utilities.formatDate(new Date(t), TZ, 'yyMMdd')) + '_' + kind + '_' + Utilities.formatDate(new Date(t), TZ, 'HHmm');
   return list.map((u, i) => {
     const m = String(u).match(/^data:(image\/\w+);base64,(.+)$/);
     if (!m) return '';
@@ -93,16 +95,21 @@ function savePhotos_(list, da, t, base) {
     return f.createFile(blob).getId();
   }).filter(Boolean).join('\n');
 }
-function fname_(o, t, kind) {
-  return Utilities.formatDate(new Date(t), TZ, 'yyyyMMdd_HHmm') + '_' + (o.Loai === 'XUAT' ? 'XUAT' : 'NHAP') + '_' +
-    String(o.BienSo || '').replace(/[^0-9A-Za-z]/g, '') + '_' + kind;
+// Số phiếu tự động: yymmdd-GN-01 (nhập) / yymmdd-GX-01 (xuất), đếm theo dự án, ngày, loại
+function soPhieu_(sh, da, loai, t) {
+  const pre = Utilities.formatDate(new Date(t), TZ, 'yyMMdd') + (loai === 'XUAT' ? '-GX-' : '-GN-');
+  const n = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, COLS.length).getValues() : [];
+  const iDa = COLS.indexOf('DuAn'), iSo = COLS.indexOf('SoGiay');
+  let max = 0;
+  n.forEach(r => { const so = String(r[iSo] || ''); if (String(r[iDa]) === String(da) && so.indexOf(pre) === 0) max = Math.max(max, parseInt(so.slice(pre.length), 10) || 0); });
+  return pre + ('0' + (max + 1)).slice(-2);
 }
 function photo_(id) {
   const f = DriveApp.getFileById(id);
   const root = P.getProperty('FOLDER_ID');
   // chỉ trả ảnh nằm trong thư mục dữ liệu
   let ok = false, ps = f.getParents();
-  for (let k = 0; k < 4 && ps.hasNext(); k++) { const x = ps.next(); if (x.getId() === root) { ok = true; break; } ps = x.getParents(); }
+  for (let k = 0; k < 6 && ps.hasNext(); k++) { const x = ps.next(); if (x.getId() === root) { ok = true; break; } ps = x.getParents(); }
   if (!ok) throw new Error('Ảnh không thuộc thư mục dữ liệu');
   const b = f.getBlob();
   return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
@@ -117,13 +124,15 @@ function vao_(d) {
     const t = Date.now();
     const o = Object.assign({}, d, { ID: 'P' + Utilities.formatDate(new Date(t), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10),
       TrangThai: 'TRONG', GioVao: new Date(t) });
-    o.AnhGiay = savePhotos_(d.AnhGiay, d.DuAn, t, fname_(o, t, 'giay'));
-    o.AnhHang = savePhotos_(d.AnhHang, d.DuAn, t, fname_(o, t, 'hang'));
-    o.AnhVao = savePhotos_(d.AnhVao, d.DuAn, t, fname_(o, t, 'xevao'));
-    o.AnhTongQuan = savePhotos_(d.AnhTongQuan, d.DuAn, t, fname_(o, t, 'tongquan'));
-    o.AnhBienSo = savePhotos_(d.AnhBienSo, d.DuAn, t, fname_(o, t, 'bienso'));
-    phieuSheet_().appendRow(COLS.map(c => o[c] === undefined ? '' : o[c]));
-    return { id: o.ID };
+    const sh = phieuSheet_();
+    o.SoGiay = soPhieu_(sh, d.DuAn, d.Loai, t);
+    o.AnhGiay = savePhotos_(d.AnhGiay, o, t, 'giay');
+    o.AnhHang = savePhotos_(d.AnhHang, o, t, 'hang');
+    o.AnhVao = savePhotos_(d.AnhVao, o, t, 'xevao');
+    o.AnhTongQuan = savePhotos_(d.AnhTongQuan, o, t, 'tongquan');
+    o.AnhBienSo = savePhotos_(d.AnhBienSo, o, t, 'bienso');
+    sh.appendRow(COLS.map(c => o[c] === undefined ? '' : o[c]));
+    return { id: o.ID, so: o.SoGiay };
   } finally { lock.releaseLock(); }
 }
 function kiem_(d) {
@@ -146,14 +155,14 @@ function ra_(d) {
     if (o.TrangThai === 'DA_RA') throw new Error('Xe đã ra rồi');
     if (o.TrangThai !== 'DA_KIEM') throw new Error('Chưa kiểm tra đủ 3 bên (bước 04)');
     const t = Date.now();
-    const anh = savePhotos_(d.AnhRa, o.DuAn, t, fname_(o, t, 'xera'));
+    const anh = savePhotos_(d.AnhRa, o, t, 'xera');
     const bad = d.KetQuaRa === 'Còn hàng' || d.KetQuaRa === 'Không khớp';
     let co = o.Co;
     if (bad) co = addFlag_(co, o.Loai === 'XUAT' ? 'Hàng lúc ra không khớp' : 'Xe nhập ra còn hàng');
     if (t - Number(o.GioVao) > 4 * 3600000) co = addFlag_(co, 'Ở trong quá 4 giờ');
     const upd = { KetQuaRa: d.KetQuaRa, GhiChuRa: d.GhiChuRa || '', AnhRa: [o.AnhRa, anh].filter(Boolean).join('\n'), Co: co };
     [['AnhBienSoRa', 'biensora'], ['AnhCabin', 'cabin'], ['AnhGam', 'gam']].forEach(([k, n]) => {
-      const v = savePhotos_(d[k], o.DuAn, t, fname_(o, t, n)); if (v) upd[k] = [o[k], v].filter(Boolean).join('\n'); });
+      const v = savePhotos_(d[k], o, t, n); if (v) upd[k] = [o[k], v].filter(Boolean).join('\n'); });
     // Không khớp: giữ xe lại (chưa cho ra), chỉ ghi nhận và gắn cờ
     if (!bad) Object.assign(upd, { TrangThai: 'DA_RA', GioRa: new Date(t), BaoVeRa: d.BaoVeRa || '' });
     setCols_(sh, row, upd);

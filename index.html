@@ -132,7 +132,8 @@ function demoApi(action,d){
   if(action==='doc'&&d.kind==='bienso')return {BienSo:'51D-678.90',nguon:'demo'};
   if(action==='doc')return {NguoiDangKy:'Nguyễn Thành Nam',ChuHang:'Phước Thành',LoaiGiay:'RA',HangHoa:'1. Cây chống 3.1m kẽm: 100 Cây\n2. Kích U: 800 Cây\n3. Máy tời: 2 cái',SoLuong:'3',DVT:'dòng hàng',soDong:3,nguon:'demo'};
   if(action==='vao'){if(d.Loai==='XUAT'&&d.DuChuKy!=='Có')throw new Error('Giấy xuất chưa đủ chữ ký');
-    const o=Object.assign({},d,{ID:'P'+now,TrangThai:'TRONG',GioVao:now,AnhGiay:keep(d.AnhGiay),AnhHang:keep(d.AnhHang),AnhVao:keep(d.AnhVao),AnhTongQuan:keep(d.AnhTongQuan),AnhBienSo:keep(d.AnhBienSo)});db.phieu.push(o);save();return {id:o.ID}}
+    const dd=new Date(now),pre=String(dd.getFullYear()).slice(2)+pad(dd.getMonth()+1)+pad(dd.getDate())+(d.Loai==='XUAT'?'-GX-':'-GN-'),mx=db.phieu.filter(x=>x.DuAn===d.DuAn&&String(x.SoGiay||'').startsWith(pre)).reduce((a,x)=>Math.max(a,parseInt(x.SoGiay.slice(pre.length))||0),0);
+    const o=Object.assign({},d,{ID:'P'+now,SoGiay:pre+pad(mx+1),TrangThai:'TRONG',GioVao:now,AnhGiay:keep(d.AnhGiay),AnhHang:keep(d.AnhHang),AnhVao:keep(d.AnhVao),AnhTongQuan:keep(d.AnhTongQuan),AnhBienSo:keep(d.AnhBienSo)});db.phieu.push(o);save();return {id:o.ID,so:o.SoGiay}}
   if(action==='kiem'){const o=find(d.ID);Object.assign(o,{ANDV:d.ANDV,ThuKho:d.ThuKho,DaiDienNTP:d.DaiDienNTP,SLThucTe:d.SLThucTe,KetQuaKiem:d.KetQuaKiem,GhiChuKiem:d.GhiChuKiem,GioKiem:now,TrangThai:'DA_KIEM'});if(d.KetQuaKiem==='Lệch')flag(o,'Lệch khi kiểm 3 bên');save();return {id:o.ID}}
   if(action==='ra'){const o=find(d.ID);if(o.TrangThai!=='DA_KIEM')throw new Error('Chưa kiểm tra đủ 3 bên');const bad=d.KetQuaRa==='Còn hàng'||d.KetQuaRa==='Không khớp';
     o.AnhRa=[o.AnhRa,keep(d.AnhRa)].filter(Boolean).join('\n');['AnhBienSoRa','AnhCabin','AnhGam'].forEach(k=>{const v=keep(d[k]);if(v)o[k]=[o[k],v].filter(Boolean).join('\n')});o.KetQuaRa=d.KetQuaRa;o.GhiChuRa=d.GhiChuRa;
@@ -183,7 +184,7 @@ async function docGiay(img){
     const set=(k,v)=>{v=String(v||'').trim();if(!v||String(F[k]||'').trim())return;F[k]=v;F._auto[k]=1;n++};
     if(r.ChuHang&&!F.ChuHang){const c=/ntp|thầu phụ/i.test(r.ChuHang)?'NTP':/phước|phuoc/i.test(r.ChuHang)?'Phước Thành':'';if(c){F.ChuHang=c;n++}}
     if(r.NTP&&!F.NTP){const low=s=>s.toLowerCase().normalize('NFC');const m=d.ntp.find(x=>low(x).includes(low(r.NTP))||low(r.NTP).includes(low(x).replace(/^ntp\s*/,'')));if(m){F.NTP=m;if(!F.ChuHang)F.ChuHang='NTP';n++}}
-    ['SoGiay','NguoiDangKy','TaiXe','HangHoa','DVT'].forEach(k=>set(k,r[k]));
+    ['NguoiDangKy','TaiXe','HangHoa','DVT'].forEach(k=>set(k,r[k]));
     set('SoLuong',String(r.SoLuong||'').replace(/[^\d.,]/g,''));
     if(r.BienSo)set('BienSo',String(r.BienSo).toUpperCase());
     wait();render();
@@ -213,7 +214,7 @@ function vHome(){
   </div>
   <div class="box stack"><h3>Xe đang trong công trường (${ins.length})</h3>
   ${ins.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(o.BienSo)}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}</div>
-    <p>Vào ${fmt(o.GioVao)} · ${dur(Date.now()-o.GioVao)} · ${esc(o.HangHoa)}</p>${stepTags(o)}</div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có xe nào bên trong.</p>'}</div>
+    <p><b>${esc(soP(o))}</b> · Vào ${fmt(o.GioVao)} · ${dur(Date.now()-o.GioVao)} · ${esc(o.HangHoa)}</p>${stepTags(o)}</div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có xe nào bên trong.</p>'}</div>
   <button class="btn b-ghost" data-go="rasoat">Rà soát, đối chiếu (Trưởng nhóm AT)</button>
   </div>`}
 
@@ -234,7 +235,7 @@ function vVao(){
     <p class="note">Chủ hàng <b style="color:var(--red2)">*</b></p>${seg('ChuHang',['Phước Thành','NTP'])}
     ${F.ChuHang==='NTP'?`<label class="f"><span>Tên NTP <b>*</b></span><select data-k="NTP"><option value="">Chọn NTP</option>${d.ntp.map(n=>`<option ${n===F.NTP?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
     ${inp('NguoiDangKy',F.ChuHang==='NTP'?'Người đăng ký (BCH NTP)':'Người đăng ký (Thủ kho)',1)}
-    ${inp('SoGiay','Số giấy '+(X?'xuất':'nhập'))}
+    <p class="note">Số phiếu ${X?'xuất':'nhập'} tự cấp khi lưu, dạng <b>${(()=>{const t=new Date();return String(t.getFullYear()).slice(2)+pad(t.getMonth()+1)+pad(t.getDate())})()}-${X?'GX':'GN'}-01</b>.</p>
     ${pick('AnhGiay','Chụp giấy '+(X?'xuất':'nhập')+' (bắt buộc)')}
     ${F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
@@ -276,14 +277,14 @@ function vPhieu(){
     <button class="btn ${F.KetQuaRa===opts[1]?'b-red':'b-ok'}" id="luura">${F.KetQuaRa===opts[1]?'Ghi nhận, giữ xe lại':'XE RA'}</button></div>`;
   }
   return `<div class="stack">
-  <div class="row"><span class="tag ${X?'t-x':'t-n'}">${X?'XUẤT':'NHẬP'}</span><h2 style="margin:0">${esc(o.BienSo)}</h2></div>
+  <div class="row"><span class="tag ${X?'t-x':'t-n'}">${X?'XUẤT':'NHẬP'}</span><h2 style="margin:0">${esc(o.BienSo)}</h2><span class="note" style="margin-left:auto;font-weight:700">${esc(soP(o))}</span></div>
   ${stepTags(o)}
   ${f.length?`<div class="row">${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}</div>`:''}
   ${act}
   <div class="box"><dl>
     <dt>Vào</dt><dd>${fmt(o.GioVao)} (${esc(o.BaoVeVao)})</dd>${o.GioRa?`<dt>Ra</dt><dd>${fmt(o.GioRa)} (${esc(o.BaoVeRa)})</dd>`:''}
     <dt>Chủ hàng</dt><dd>${esc(o.ChuHang)}${o.NTP?': '+esc(o.NTP):''}</dd><dt>Người đăng ký</dt><dd>${esc(o.NguoiDangKy)}</dd>
-    <dt>Số giấy</dt><dd>${esc(o.SoGiay)||'–'}</dd>${X?`<dt>Giấy đủ ký</dt><dd>${esc(o.DuChuKy)}</dd>`:''}
+    <dt>Số phiếu</dt><dd><b>${esc(soP(o))}</b></dd>${X?`<dt>Giấy đủ ký</dt><dd>${esc(o.DuChuKy)}</dd>`:''}
     <dt>Tài xế</dt><dd>${esc(o.TaiXe)||'–'}</dd><dt>Hàng</dt><dd>${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)}</dd>
     ${X?`<dt>Thùng xe lúc vào</dt><dd>${esc(o.HienTrangVao)}${o.HangCoSan?': '+esc(o.HangCoSan):''}</dd>`:''}
     ${o.GioKiem?`<dt>Kiểm 3 bên</dt><dd>${esc(o.KetQuaKiem)} · SL ${esc(o.SLThucTe)} · ${esc(o.ANDV)}, ${esc(o.ThuKho)}, ${esc(o.DaiDienNTP)}${o.GhiChuKiem?' · '+esc(o.GhiChuKiem):''}</dd>`:''}
@@ -315,10 +316,10 @@ function vRaSoat(){
   <label class="f">Loại<select id="r-loai"><option value="">Nhập và xuất</option><option value="NHAP" ${R.loai==='NHAP'?'selected':''}>Nhập</option><option value="XUAT" ${R.loai==='XUAT'?'selected':''}>Xuất</option></select></label>
   <label class="f">Hiển thị<select id="r-chi"><option value="co" ${R.chi==='co'?'selected':''}>Có cờ, chưa rà soát</option><option value="chua" ${R.chi==='chua'?'selected':''}>Mọi phiếu chưa rà soát</option><option value="all" ${R.chi==='all'?'selected':''}>Tất cả</option></select></label></div>
   ${L.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}" data-from="rs"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(o.BienSo)}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}${o.GioRaSoat?'<span class="tag t-b">Đã rà soát</span>':''}</div>
-  <p>${fmt(o.GioVao)} · ${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)} · ${esc(o.ChuHang)}${o.NTP?' '+esc(o.NTP):''}</p></div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có phiếu nào.</p>'}
+  <p><b>${esc(soP(o))}</b> · ${fmt(o.GioVao)} · ${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)} · ${esc(o.ChuHang)}${o.NTP?' '+esc(o.NTP):''}</p></div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có phiếu nào.</p>'}
   <button class="btn b-ghost" id="copy">Chép bảng (dán vào Excel)</button></div>`}
 function tsv(){const R=V.r;const rows=pList().filter(o=>{const d=ymd(new Date(+o.GioVao));return d>=R.tu&&d<=R.den}).sort((a,b)=>a.GioVao-b.GioVao);
-  const H=['Giờ vào','Giờ ra','Loại','Biển số','Chủ hàng','NTP','Người đăng ký','Số giấy','Hàng','SL','ĐVT','SL thực tế','Kiểm 3 bên','Lúc ra','Cờ','Rà soát'];
+  const H=['Giờ vào','Giờ ra','Loại','Biển số','Chủ hàng','NTP','Người đăng ký','Số phiếu','Hàng','SL','ĐVT','SL thực tế','Kiểm 3 bên','Lúc ra','Cờ','Rà soát'];
   return [H.join('\t'),...rows.map(o=>[fmt(o.GioVao),fmt(o.GioRa),o.Loai==='XUAT'?'Xuất':'Nhập',o.BienSo,o.ChuHang,o.NTP,o.NguoiDangKy,o.SoGiay,o.HangHoa,o.SoLuong,o.DVT,o.SLThucTe,o.KetQuaKiem,o.KetQuaRa,flags(o).join('; '),o.GioRaSoat?o.NguoiRaSoat:''].map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t'))].join('\n')}
 
 function render(){
@@ -366,16 +367,14 @@ async function reportImg(o,canhBao,step,noPhotos){
   y+=bh+26;
   // Biển số
   rr(P,y,W-2*P,128,18);g.fillStyle=LIGHT;g.fill();
-  font('700',26);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',P+28,y+44);
+  font('700',26);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',P+28,y+44);g.textAlign='right';g.fillText('SỐ PHIẾU',W-P-28,y+44);font('800',34);g.fillStyle=X?NAVY:RED;g.fillText(soP(o),W-P-28,y+108);g.textAlign='left';
   font('800',66);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),P+28,y+108);
-  font('800',30);const tag=X?'XUẤT':'NHẬP',tw=g.measureText(tag).width+56;
-  rr(W-P-28-tw,y+36,tw,58,29);g.fillStyle=X?NAVY:RED;g.fill();g.fillStyle='#fff';g.fillText(tag,W-P-28-tw+28,y+76);
   y+=128+26;
   // Bảng thông tin
   const rows=[['Giờ vào',fmtFull(o.GioVao)+(o.BaoVeVao?'  ·  BV '+o.BaoVeVao:'')]];
   if(step==='kiem'&&o.GioKiem)rows.push(['Giờ kiểm',fmtFull(o.GioKiem)]);
   if(o.GioRa&&step==='ra')rows.push(['Giờ ra',fmtFull(o.GioRa)+'  ·  ở trong '+dur(+o.GioRa-+o.GioVao)+(o.BaoVeRa?'  ·  BV '+o.BaoVeRa:'')]);
-  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy],['Số giấy',o.SoGiay||'–'],['Tài xế',o.TaiXe||'–']);
+  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy],['Tài xế',o.TaiXe||'–']);
   if(X)rows.push(['Thùng xe lúc vào',(o.HienTrangVao||'')+(o.HangCoSan?': '+o.HangCoSan:'')]);
   rows.push(['Hàng theo giấy',String(o.HangHoa||'')],['Tổng',(o.SoLuong||'')+' '+(o.DVT||'')]);
   if(o.GioKiem&&step!=='vao')rows.push(['Kiểm 3 bên',(o.KetQuaKiem||'')+'  ·  SL thực tế '+(o.SLThucTe||'')+'\nANDV: '+(o.ANDV||'')+'\nThủ kho: '+(o.ThuKho||'')+'\nNTP: '+(o.DaiDienNTP||'')+(o.GhiChuKiem?'\nGhi chú: '+o.GhiChuKiem:'')]);
@@ -404,7 +403,7 @@ async function reportImg(o,canhBao,step,noPhotos){
   // Footer
   const fh=96;g.fillStyle=NAVY;g.fillRect(0,y,W,fh);g.fillStyle=RED;g.fillRect(0,y,W,6);
   font('700',26,SERIF);g.fillStyle='#fff';g.fillText('CÔNG TY CP XÂY DỰNG PHƯỚC THÀNH',P,y+46);
-  font('500',22);g.fillStyle='#C9D2E3';g.fillText('Tạo lúc '+fmtFull(Date.now())+'  ·  Mã phiếu '+o.ID,P,y+78);
+  font('500',22);g.fillStyle='#C9D2E3';g.fillText('Tạo lúc '+fmtFull(Date.now())+'  ·  Số phiếu '+soP(o),P,y+78);
   g.textAlign='right';font('700',22);g.fillStyle=GOLD;g.fillText('QUẢN LÝ AN NINH',W-P,y+46);g.textAlign='left';
   y+=fh;
   const out=document.createElement('canvas');out.width=W;out.height=y;out.getContext('2d').drawImage(c,0,0);
@@ -421,7 +420,7 @@ async function photoImg(o,canhBao,step){
   const X=o.Loai==='XUAT',d=duan()||{},NAVY='#002060',RED='#C00000',GOLD='#FFC000',LIGHT='#EEF2F8',MUT='#5B6475';
   const SERIF='Cambria,"Times New Roman",Georgia,serif',SANS='system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
   // Bố cục: bước vào/kiểm = giấy khổ đứng bên trái + 3 ảnh ngang bên phải; bước ra = lưới 2x2 ảnh ngang
-  const P=40,gap=16,W=1600,HH=150,FH=70,Wc=W-2*P;const slots=[];let BH;
+  const P=40,gap=16,W=1600,HH=172,FH=70,Wc=W-2*P;const slots=[];let BH;
   const paper=step!=='ra'&&set[0]&&/^Giấy/.test(set[0][1]);
   if(paper){const wr=Math.round((Wc-2.5*gap)/2.6875),hr=Math.round(wr*3/4);BH=3*hr+2*gap;const wl=Wc-gap-wr;
     slots.push([P,0,wl,BH]);for(let i=0;i<3;i++)slots.push([P+wl+gap,i*(hr+gap),wr,hr])}
@@ -436,7 +435,7 @@ async function photoImg(o,canhBao,step){
   font('700',38,SERIF);g.fillStyle=NAVY;g.fillText('HÌNH ẢNH HIỆN TRƯỜNG',P+160,66);
   font('700',26);g.fillStyle=canhBao?RED:MUT;g.fillText((canhBao?'⚠ CẢNH BÁO · ':'')+(X?'XUẤT VT-TB · ':'NHẬP VT-TB · ')+LB[step],P+160,104);
   font('600',24);g.fillStyle=MUT;g.fillText(d.ten||DA,P+160,136);
-  g.textAlign='right';font('700',24);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',W-P,58);font('800',50);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),W-P,112);g.textAlign='left';
+  g.textAlign='right';font('700',24);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',W-P,58);font('800',50);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),W-P,112);font('800',26);g.fillStyle=X?NAVY:RED;g.fillText('Số phiếu '+soP(o),W-P,142);g.textAlign='left';
   g.fillStyle=RED;g.fillRect(P,HH-4,Wc,4);
   const y0=HH+12;
   slots.forEach(([x,yy,cw,ch],i)=>{const y=y0+yy,it=imgs[i];g.save();rr(x,y,cw,ch,16);g.clip();g.fillStyle='#1B2433';g.fillRect(x,y,cw,ch);
@@ -447,14 +446,15 @@ async function photoImg(o,canhBao,step){
     const lb=(i+1)+'. '+(it?it[1]:'');if(it){font('800',26);const lw=g.measureText(lb).width+34;rr(x+14,y+14,lw,48,24);g.fillStyle='rgba(0,32,96,.9)';g.fill();g.fillStyle='#fff';g.fillText(lb,x+31,y+47)}});
   const fy=H-FH;g.fillStyle=NAVY;g.fillRect(0,fy,W,FH);g.fillStyle=RED;g.fillRect(0,fy,W,5);
   font('700',26,SERIF);g.fillStyle='#fff';g.fillText('CÔNG TY CP XÂY DỰNG PHƯỚC THÀNH',P,fy+46);
-  g.textAlign='right';font('600',24);g.fillStyle=GOLD;g.fillText('QUẢN LÝ AN NINH  ·  Mã phiếu '+o.ID,W-P,fy+46);g.textAlign='left';
+  g.textAlign='right';font('600',24);g.fillStyle=GOLD;g.fillText('QUẢN LÝ AN NINH  ·  Số phiếu '+soP(o),W-P,fy+46);g.textAlign='left';
   return c.toDataURL('image/jpeg',.88)}
+const soP=o=>o.SoGiay&&/^\d{6}-G[NX]-\d+/.test(o.SoGiay)?o.SoGiay:(o.SoGiay||o.ID);
 const fmtFull=t=>{if(!t)return '';const d=new Date(+t);return pad(d.getHours())+':'+pad(d.getMinutes())+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
 async function showReport(id,canhBao,step){
   const o=G.phieu.find(x=>x.ID===id);if(!o)return;
   step=step||(o.GioRa?'ra':o.GioKiem?'kiem':'vao');
   wait('Đang tạo ảnh báo cáo...');let u1,u2;try{[u1,u2]=await Promise.all([reportImg(o,canhBao,step,true),photoImg(o,canhBao,step)])}catch(e){wait();toast('Không tạo được ảnh: '+e.message,1);return}wait();
-  const base=(o.Loai==='XUAT'?'XUAT':'NHAP')+'_'+String(o.BienSo||'').replace(/[^0-9A-Za-z]/g,'')+'_'+ymd(new Date()).replace(/-/g,'')+'_'+({vao:'VAO',kiem:'KIEM',ra:'RA'}[step])+(canhBao?'_CANHBAO':'');
+  const base=soP(o)+'_'+({vao:'B03-VAO',kiem:'B04-KIEM',ra:'B05-RA'}[step])+'_'+String(o.BienSo||'').replace(/[^0-9A-Za-z]/g,'')+(canhBao?'_CANHBAO':'');
   window._rep=[{u:u1,name:base+'_1_NoiDung.jpg'}].concat(u2?[{u:u2,name:base+'_2_HinhAnh.jpg'}]:[]);
   $('#ov').innerHTML=`<div class="dlg rep"><div class="repwrap"><p class="note" style="color:#fff;margin:0 0 8px">${canhBao?'Gửi ngay 2 ảnh cảnh báo này lên nhóm Zalo và báo Trưởng nhóm AT.':'Gửi 2 ảnh báo cáo bước này lên nhóm Zalo dự án.'}</p>
   ${window._rep.map((r,i)=>`<p class="note" style="color:#fff;margin:10px 0 4px">Ảnh ${i+1}: ${i?'hình ảnh hiện trường':'nội dung'}</p><img src="${r.u}" alt="Ảnh báo cáo ${i+1}">`).join('')}
@@ -482,7 +482,7 @@ document.addEventListener('click',async e=>{
   else if(t.id==='rep'){showReport(V.id,!!flags(G.phieu.find(x=>x.ID===V.id)||{}).length&&!(G.phieu.find(x=>x.ID===V.id)||{}).GioRa)}
   else if(t.id==='docgiay'){readF();if(F._docImg||(F.AnhGiay&&F.AnhGiay.length))docGiay(F._docImg||F.AnhGiay[0])}
   else if(t.id==='luuvao'){readF();if(missVao().length)return;wait('Đang lưu, đang gửi ảnh...');
-    try{const rv=await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.BienSo.trim().toUpperCase()}));wait();toast('Đã lưu. Cho xe vào.');await load();go('home');if(rv&&rv.id)showReport(rv.id,false,'vao')}catch(err){wait();toast(err.message,1)}}
+    try{const rv=await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.BienSo.trim().toUpperCase()}));wait();toast('Đã lưu phiếu '+((rv&&rv.so)||'')+'. Cho xe vào.');await load();go('home');if(rv&&rv.id)showReport(rv.id,false,'vao')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luukiem'){readF();if(!F.ANDV||!F.ThuKho||!F.DaiDienNTP||!F.SLThucTe||!F.KetQuaKiem||(F.KetQuaKiem==='Lệch'&&!F.GhiChuKiem)){toast('Điền đủ 3 bên, số lượng và kết quả',1);return}
     const lech=F.KetQuaKiem==='Lệch';wait('Đang lưu...');try{await api('kiem',Object.assign({ID:V.id},F));wait();toast('Đã ghi kiểm tra 3 bên',lech);await load();F={};render();showReport(V.id,lech,'kiem')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luura'){readF();const o=G.phieu.find(x=>x.ID===V.id);if(!F.KetQuaRa){toast('Chọn kết quả lúc ra',1);return}if(!(F.AnhRa||[]).length){toast('Chụp ảnh thùng xe lúc ra',1);return}
