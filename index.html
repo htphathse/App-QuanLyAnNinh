@@ -230,7 +230,7 @@ function missVao(){const m=[];if(F.Loai==='XUAT'&&F.DuChuKy!=='Có')m.push('xác
   if(!F.ChuHang)m.push('chủ hàng');if(F.ChuHang==='NTP'&&!F.NTP)m.push('tên NTP');if(!F.NguoiDangKy.trim())m.push('người đăng ký');if(!F.BienSo.trim())m.push('biển số');
   if(!F.HangHoa.trim())m.push('hàng hóa');if(!F.SoLuong.trim())m.push('số lượng');if(!F.AnhGiay.length)m.push('ảnh giấy');
   if(F.Loai==='NHAP'&&!F.AnhHang.length)m.push('ảnh hàng trên xe');if(!(F.AnhTongQuan||[]).length)m.push('ảnh tổng quan xe');if(!(F.AnhBienSo||[]).length)m.push('ảnh biển số');
-  if(F.Loai==='XUAT'){if(!F.HienTrangVao)m.push('hiện trạng thùng xe');if(F.HienTrangVao==='Có sẵn hàng'&&!F.HangCoSan.trim())m.push('hàng có sẵn trên xe');if(!F.AnhVao.length)m.push('ảnh thùng xe lúc vào')}
+  if(F.Loai==='XUAT'){if(!F.HienTrangVao)m.push('hiện trạng thùng xe');if(!F.AnhVao.length)m.push('ảnh thùng xe lúc vào')}
   if(!guard())m.push('tên bảo vệ ca trực (ở trang chính)');return m}
 function vVao(){
   const X=F.Loai==='XUAT',d=duan(),m=missVao();
@@ -257,7 +257,6 @@ function vVao(){
     ${X?'':pick('AnhHang','Chụp hàng trên xe (bắt buộc)')}
   </div>
   ${X?`<div class="box stack"><h3>3. Hiện trạng thùng xe lúc vào</h3>${seg('HienTrangVao',['Thùng rỗng','Có sẵn hàng'])}
-    ${F.HienTrangVao==='Có sẵn hàng'?inp('HangCoSan','Hàng có sẵn trên xe',1):''}
     ${pick('AnhVao','Chụp thùng xe lúc vào (bắt buộc)')}</div>`:''}
   ${m.length?`<p class="err">Còn thiếu: ${esc(m.join(', '))}</p>`:''}
   <button class="btn ${X?'b-red':'b-ok'}" id="luuvao" ${m.length?'disabled':''}>Lưu và cho xe vào</button>
