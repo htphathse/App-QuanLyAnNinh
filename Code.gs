@@ -107,7 +107,7 @@ function savePhotos_(list, o, t, kind) {
     const m = String(u).match(/^data:(image\/\w+);base64,(.+)$/);
     if (!m) return '';
     const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], base + '_' + (i + 1) + '.jpg');
-    return f.createFile(blob).getId();
+    return driveUrl_(f.createFile(blob).getId());
   }).filter(Boolean).join('\n');
 }
 // Số phiếu tự động: yymmdd-GN-01 (nhập) / yymmdd-GX-01 (xuất), đếm theo dự án, ngày, loại
@@ -119,8 +119,27 @@ function soPhieu_(sh, da, loai, t) {
   n.forEach(r => { const so = String(r[iSo] || ''); if (String(r[iDa]) === String(da) && so.indexOf(pre) === 0) max = Math.max(max, parseInt(so.slice(pre.length), 10) || 0); });
   return pre + ('0' + (max + 1)).slice(-2);
 }
+const ANH_COLS = ['AnhGiay','AnhHang','AnhVao','AnhRa','AnhTongQuan','AnhBienSo','AnhBienSoRa','AnhCabin','AnhGam'];
+function driveUrl_(id) { return 'https://drive.google.com/file/d/' + id + '/view'; }
+function driveId_(s) { const m = String(s).match(/\/d\/([\w-]+)/); return m ? m[1] : String(s).trim(); }
+// Ô ảnh trong tab Phieu: mỗi dòng 1 link, bấm mở ảnh trên Drive
+function linkAnh_(sh, row) {
+  ANH_COLS.forEach(k => {
+    const c = sh.getRange(row, COLS.indexOf(k) + 1), v = String(c.getValue() || '').trim();
+    if (!v) return;
+    const lines = v.split('\n').filter(Boolean).map(x => /^https?:/.test(x) ? x : driveUrl_(x));
+    const txt = lines.join('\n'), b = SpreadsheetApp.newRichTextValue().setText(txt);
+    let at = 0; lines.forEach(l => { b.setLinkUrl(at, at + l.length, l); at += l.length + 1; });
+    c.setRichTextValue(b.build());
+  });
+}
+// Chạy tay 1 lần: đổi mã ảnh cũ trong tab Phieu thành link bấm được
+function doiLinkAnh() {
+  const sh = phieuSheet_();
+  for (let r = 2; r <= sh.getLastRow(); r++) linkAnh_(sh, r);
+}
 function photo_(id) {
-  const f = DriveApp.getFileById(id);
+  const f = DriveApp.getFileById(driveId_(id));
   const root = P.getProperty('FOLDER_ID');
   // chỉ trả ảnh nằm trong thư mục dữ liệu
   let ok = false, ps = f.getParents();
@@ -147,6 +166,7 @@ function vao_(d) {
     o.AnhTongQuan = savePhotos_(d.AnhTongQuan, o, t, 'tongquan');
     o.AnhBienSo = savePhotos_(d.AnhBienSo, o, t, 'bienso');
     sh.appendRow(COLS.map(c => o[c] === undefined ? '' : o[c]));
+    linkAnh_(sh, sh.getLastRow());
     if (o.Loai !== 'XUAT') try { ghiSo_(o, t); } catch (e) { console.error('Ghi sổ nhập: ' + e); }
     return { id: o.ID, so: o.SoGiay };
   } finally { lock.releaseLock(); }
@@ -182,6 +202,7 @@ function ra_(d) {
     // Không khớp: giữ xe lại (chưa cho ra), chỉ ghi nhận và gắn cờ
     if (!bad) Object.assign(upd, { TrangThai: 'DA_RA', GioRa: new Date(t), BaoVeRa: d.BaoVeRa || '' });
     setCols_(sh, row, upd);
+    linkAnh_(sh, row);
     if (!bad && o.Loai === 'XUAT') try { ghiSo_(Object.assign(o, upd), t); } catch (e) { console.error('Ghi sổ xuất: ' + e); }
     return { id: d.ID, giuLai: bad };
   } finally { lock.releaseLock(); }
@@ -419,7 +440,7 @@ function caiDat() {
   if (!P.getProperty('FOLDER_ID')) P.setProperty('FOLDER_ID', '1C31zpAjfMBWh7t5uVlVFZoW6clk2beoj');
   const D = duAnSheet_();
   if (D.getLastRow() < 2) D.appendRow(['DEMO', 'Dự án mẫu', 'NTP A, NTP B', 'Bảo vệ 1, Bảo vệ 2', 'Có', 'Gói thầu mẫu', 'Công ty ANDV mẫu', 'Tổ trưởng mẫu']);
-  phieuSheet_();
+  doiLinkAnh();
   // Tạo sẵn Sổ nhập / Sổ xuất cho mọi dự án đang dùng (đã có thì giữ nguyên)
   const dv = D.getDataRange().getValues(); dv.shift();
   dv.filter(r => r[0] && String(r[4]) !== 'Không').forEach(r => { soSheet_(String(r[0]), 'NHAP'); soSheet_(String(r[0]), 'XUAT'); });
