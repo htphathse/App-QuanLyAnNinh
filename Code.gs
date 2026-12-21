@@ -94,7 +94,7 @@ const NHAN = { ID: ['Mã hệ thống', 'System ID'], DuAn: ['Dự án', 'Projec
   KetQuaRa: ['Kết quả lúc ra', 'Exit result'], GhiChuRa: ['Ghi chú lúc ra', 'Exit remarks'], AnhRa: ['Ảnh thùng xe lúc ra', 'Truck bed photo (exit)'],
   Co: ['Cờ cảnh báo', 'Flags'], NguoiRaSoat: ['Người rà soát', 'Reviewer'], GioRaSoat: ['Giờ rà soát', 'Review time'], GhiChuRaSoat: ['Ghi chú rà soát', 'Review remarks'],
   AnhTongQuan: ['Ảnh tổng quan xe', 'Vehicle overview photo'], AnhBienSo: ['Ảnh biển số', 'Plate photo'], AnhBienSoRa: ['Ảnh biển số lúc ra', 'Plate photo (exit)'],
-  AnhCabin: ['Ảnh cabin', 'Cabin photo'], AnhGam: ['Ảnh gầm xe', 'Undercarriage photo'], LoaiXe: ['Loại phương tiện', 'Vehicle type'], CCCD: ['Số CCCD tài xế', 'Driver ID No.'] };
+  AnhCabin: ['Ảnh cabin', 'Cabin photo'], AnhGam: ['Ảnh gầm xe', 'Undercarriage photo'], LoaiXe: ['Phương tiện (ô tô/xe máy/mang tay)', 'Transport type'], CCCD: ['Số CCCD tài xế/người mang', 'Driver/carrier ID No.'] };
 const RONG = { ID: 140, DuAn: 80, Loai: 70, TrangThai: 95, GioVao: 135, GioRa: 135, GioKiem: 135, GioRaSoat: 135, HangHoa: 280, SoLuong: 80, DVT: 90,
   SoGiay: 130, BienSo: 115, Co: 220, GhiChuKiem: 180, GhiChuRa: 180, GhiChuRaSoat: 180, HangCoSan: 160, CCCD: 130 };
 const LOGO_URL = 'https://raw.githubusercontent.com/htphathse/App-QuanLyAnNinh/claude/project-thread-lv51fj/logo-pt.png';
@@ -280,7 +280,9 @@ function photo_(id) {
 
 // ---------- Nghiệp vụ ----------
 function vao_(d) {
-  if (!d.DuAn || !d.BienSo || !d.Loai) throw new Error('Thiếu dự án, loại hoặc biển số');
+  if (!d.DuAn || !d.Loai) throw new Error('Thiếu dự án hoặc loại phiếu');
+  if (!d.BienSo && d.LoaiXe !== 'Mang tay') throw new Error('Thiếu biển số xe');
+  if (d.LoaiXe === 'Mang tay' && !d.TaiXe) throw new Error('Thiếu họ tên người mang hàng');
   if (d.DuChuKy !== 'Có') throw new Error('Bước 1: giấy ' + (d.Loai === 'XUAT' ? 'xuất' : 'nhập') + ' chưa trình ký đầy đủ, chưa cho xe vào cổng');
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {

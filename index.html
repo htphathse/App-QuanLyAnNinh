@@ -38,7 +38,7 @@ label.f b{color:var(--red2)}
 input,select,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;font-size:16px}
 textarea{min-height:64px;resize:vertical}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
 .seg button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:15px;font-weight:600;line-height:1.2}
 .seg button[aria-pressed=true]{border-color:var(--navy);background:var(--nsoft);color:var(--navy)}
 .seg.bad button[aria-pressed=true]{border-color:var(--red);background:var(--soft);color:var(--red2)}
@@ -221,17 +221,19 @@ function vHome(){
     <button class="x" data-go="xuat">XUẤT<small>VT-TB ra khỏi dự án</small></button>
   </div>
   <div class="box stack"><h3>Xe đang trong công trường (${ins.length})</h3>
-  ${ins.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(o.BienSo)}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}</div>
+  ${ins.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(nhanXe(o))}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}</div>
     <p><b>${esc(soP(o))}</b> · Vào ${fmt(o.GioVao)} · ${dur(Date.now()-o.GioVao)} · ${esc(o.HangHoa)}</p>${stepTags(o)}</div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có xe nào bên trong.</p>'}</div>
   <button class="btn b-ghost" data-go="rasoat">Rà soát, đối chiếu (Trưởng nhóm AT)</button>
   </div>`}
 
-function newF(loai){F={Loai:loai,ChuHang:'',NTP:'',NguoiDangKy:'',BienSo:'',LoaiXe:'',TaiXe:'',CCCD:'',SoGiay:'',HangHoa:'',SoLuong:'',DVT:'',DuChuKy:'',HienTrangVao:'',HangCoSan:'',AnhGiay:[],AnhHang:[],AnhVao:[],AnhTongQuan:[],AnhBienSo:[]}}
+function ptOf(o){return o.LoaiXe==='Xe máy'?'Xe máy':o.LoaiXe==='Mang tay'?'Mang tay':'Ô tô'}
+function nhanXe(o){return o.BienSo||((o.LoaiXe||'Mang tay')+(o.TaiXe?' · '+o.TaiXe:''))}
+function newF(loai){F={Loai:loai,PT:'Ô tô',ChuHang:'',NTP:'',NguoiDangKy:'',BienSo:'',LoaiXe:'',TaiXe:'',CCCD:'',SoGiay:'',HangHoa:'',SoLuong:'',DVT:'',DuChuKy:'',HienTrangVao:'',HangCoSan:'',AnhGiay:[],AnhHang:[],AnhVao:[],AnhTongQuan:[],AnhBienSo:[]}}
 function missVao(){const m=[];if(F.DuChuKy!=='Có')m.push('xác nhận có giấy đã trình ký đầy đủ');
-  if(!F.ChuHang)m.push('chủ hàng');if(F.ChuHang==='NTP'&&!F.NTP)m.push('tên NTP');if(!F.NguoiDangKy.trim())m.push('người đăng ký');if(!F.BienSo.trim())m.push('biển số');
+  if(!F.ChuHang)m.push('chủ hàng');if(F.ChuHang==='NTP'&&!F.NTP)m.push('tên NTP');if(!F.NguoiDangKy.trim())m.push('người đăng ký');const MT=F.PT==='Mang tay';if(!MT&&!F.BienSo.trim())m.push('biển số');if(MT&&!F.TaiXe.trim())m.push('họ tên người mang');
   if(!F.HangHoa.trim())m.push('hàng hóa');if(!F.SoLuong.trim())m.push('số lượng');if(!F.AnhGiay.length)m.push('ảnh giấy');
-  if(F.Loai==='NHAP'&&!F.AnhHang.length)m.push('ảnh hàng trên xe');if(!(F.AnhTongQuan||[]).length)m.push('ảnh tổng quan xe');if(!(F.AnhBienSo||[]).length)m.push('ảnh biển số');
-  if(F.Loai==='XUAT'){if(!F.HienTrangVao)m.push('hiện trạng thùng xe');if(!F.AnhVao.length)m.push('ảnh thùng xe lúc vào')}
+  if(F.Loai==='NHAP'&&!F.AnhHang.length)m.push(MT?'ảnh hàng mang theo':'ảnh hàng trên xe');if(!(F.AnhTongQuan||[]).length)m.push(MT?'ảnh người mang hàng':'ảnh tổng quan xe');if(!MT&&!(F.AnhBienSo||[]).length)m.push('ảnh biển số');
+  if(F.Loai==='XUAT'){if(!F.HienTrangVao)m.push(F.PT==='Ô tô'?'hiện trạng thùng xe':'hiện trạng lúc vào');if(!F.AnhVao.length)m.push(F.PT==='Ô tô'?'ảnh thùng xe lúc vào':'ảnh lúc vào')}
   if(!guard())m.push('tên bảo vệ ca trực (ở trang chính)');return m}
 function vVao(){
   const X=F.Loai==='XUAT',d=duan(),m=missVao();
@@ -247,20 +249,23 @@ function vVao(){
     ${pick('AnhGiay','Chụp giấy '+(X?'xuất':'nhập')+' (bắt buộc)')}
     ${F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
-  <div class="box stack"><h3>2. Xe và hàng</h3>
-    <div class="g2"><div class="stack">${pick('AnhTongQuan','Tổng quan xe')}</div><div class="stack">${pick('AnhBienSo','Biển số xe')}</div></div>
-    <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="61C-123.45"')}${inp('LoaiXe','Tên/loại phương tiện',0,'list="loaixe" autocomplete="off"')}</div>
-    <div class="g2">${inp('TaiXe','Họ tên tài xế')}${inp('CCCD','Số CCCD tài xế',0,'inputmode="numeric" autocomplete="off"')}</div>
-    <datalist id="loaixe">${['Xe tải','Xe ben','Xe cẩu','Xe đầu kéo','Xe bán tải','Xe bồn bê tông','Xe bơm bê tông','Xe nâng','Xe máy'].map(u=>`<option value="${u}">`).join('')}</datalist>
+  <div class="box stack"><h3>2. Phương tiện và hàng</h3>
+    <p class="note">Hàng đi bằng gì? <b style="color:var(--red2)">*</b></p>${seg('PT',['Ô tô','Xe máy','Mang tay'])}
+    ${F.PT==='Mang tay'?`${pick('AnhTongQuan','Người mang hàng')}
+    <div class="g2">${inp('TaiXe','Họ tên người mang',1)}${inp('CCCD','Số CCCD',0,'inputmode="numeric" autocomplete="off"')}</div>`
+    :`<div class="g2"><div class="stack">${pick('AnhTongQuan',F.PT==='Xe máy'?'Xe máy và người chở':'Tổng quan xe')}</div><div class="stack">${pick('AnhBienSo','Biển số xe')}</div></div>
+    <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="'+(F.PT==='Xe máy'?'59X1-234.56':'61C-123.45')+'"')}${F.PT==='Ô tô'?inp('LoaiXe','Tên/loại ô tô',0,'list="loaixe" autocomplete="off"'):''}</div>
+    <div class="g2">${inp('TaiXe',F.PT==='Xe máy'?'Họ tên người chở':'Họ tên tài xế')}${inp('CCCD','Số CCCD',0,'inputmode="numeric" autocomplete="off"')}</div>`}
+    <datalist id="loaixe">${['Xe tải','Xe ben','Xe cẩu','Xe đầu kéo','Xe bán tải','Xe bồn bê tông','Xe bơm bê tông','Xe nâng'].map(u=>`<option value="${u}">`).join('')}</datalist>
     ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
     <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
     <datalist id="dvt">${['tấn','kg','m³','tấm','bộ','cái','cuộn','bao','cây','chuyến'].map(u=>`<option value="${u}">`).join('')}</datalist>
-    ${X?'':pick('AnhHang','Chụp hàng trên xe (bắt buộc)')}
+    ${X?'':pick('AnhHang',F.PT==='Mang tay'?'Chụp hàng mang theo (bắt buộc)':'Chụp hàng trên xe (bắt buộc)')}
   </div>
-  ${X?`<div class="box stack"><h3>3. Hiện trạng thùng xe lúc vào</h3>${seg('HienTrangVao',['Thùng rỗng','Có sẵn hàng'])}
-    ${pick('AnhVao','Chụp thùng xe lúc vào (bắt buộc)')}</div>`:''}
+  ${X?`<div class="box stack"><h3>3. ${F.PT==='Ô tô'?'Hiện trạng thùng xe lúc vào':'Hiện trạng lúc vào (có mang sẵn hàng không)'}</h3>${seg('HienTrangVao',['Thùng rỗng','Có sẵn hàng'])}
+    ${pick('AnhVao',F.PT==='Ô tô'?'Chụp thùng xe lúc vào (bắt buộc)':F.PT==='Xe máy'?'Chụp xe máy lúc vào (bắt buộc)':'Chụp người, túi đồ lúc vào (bắt buộc)')}</div>`:''}
   <p class="err" id="miss" ${m.length?'':'hidden'}>Còn thiếu: ${esc(m.join(', '))}</p>
-  <button class="btn ${X?'b-red':'b-ok'}" id="luuvao" ${m.length?'disabled':''}>Lưu và cho xe vào</button>
+  <button class="btn ${X?'b-red':'b-ok'}" id="luuvao" ${m.length?'disabled':''}>${F.PT==='Mang tay'?'Lưu và cho vào':'Lưu và cho xe vào'}</button>
   </div>`}
 
 function vPhieu(){
@@ -276,17 +281,17 @@ function vPhieu(){
     ${F.KetQuaKiem==='Lệch'?inp('GhiChuKiem','Ghi rõ lệch gì',1):''}
     <button class="btn b-navy" id="luukiem">Xác nhận đã kiểm 3 bên</button></div>`;
   } else if(o.TrangThai==='DA_KIEM'){
-    const opts=X?['Khớp','Không khớp']:['Thùng rỗng','Còn hàng'];
+    const opts=X?['Khớp','Không khớp']:['Thùng rỗng','Còn hàng'],PT=ptOf(o);
     act=`<div class="box stack"><h3>Bước 3 · Xe ra cổng</h3>
-    <p class="note">${X?'Hàng lúc ra phải bằng hàng có sẵn lúc vào cộng hàng theo giấy xuất.':'Xe nhập ra phải rỗng thùng.'}</p>
+    <p class="note">${X?'Hàng lúc ra phải bằng hàng có sẵn lúc vào cộng hàng theo giấy xuất.':PT==='Ô tô'?'Xe nhập ra phải rỗng thùng.':'Lúc ra không còn mang hàng nhập.'}</p>
     ${seg('KetQuaRa',opts,F.KetQuaRa===opts[1])}
     ${F.KetQuaRa===opts[1]?`<div class="stop">Không cho xe ra. Báo ngay Trưởng nhóm AT.</div>${inp('GhiChuRa','Ghi chú',1)}`:''}
-    <div class="g2"><div class="stack">${pick('AnhRa',X?'Hàng trên xe lúc ra':'Thùng xe lúc ra')}</div><div class="stack">${pick('AnhBienSoRa','Biển số lúc ra')}</div></div>
-    ${F.KetQuaRa===opts[1]?'':`<div class="g2"><div class="stack">${pick('AnhCabin','Cabin xe')}</div><div class="stack">${pick('AnhGam','Gầm xe')}</div></div>`}
-    <button class="btn ${F.KetQuaRa===opts[1]?'b-red':'b-ok'}" id="luura">${F.KetQuaRa===opts[1]?'Ghi nhận, giữ xe lại':'XE RA'}</button></div>`;
+    ${PT==='Mang tay'?pick('AnhRa','Người và hàng lúc ra'):`<div class="g2"><div class="stack">${pick('AnhRa',PT==='Xe máy'?'Xe máy lúc ra':X?'Hàng trên xe lúc ra':'Thùng xe lúc ra')}</div><div class="stack">${pick('AnhBienSoRa','Biển số lúc ra')}</div></div>`}
+    ${F.KetQuaRa===opts[1]||PT!=='Ô tô'?'':`<div class="g2"><div class="stack">${pick('AnhCabin','Cabin xe')}</div><div class="stack">${pick('AnhGam','Gầm xe')}</div></div>`}
+    <button class="btn ${F.KetQuaRa===opts[1]?'b-red':'b-ok'}" id="luura">${F.KetQuaRa===opts[1]?'Ghi nhận, giữ lại':PT==='Mang tay'?'CHO RA':'XE RA'}</button></div>`;
   }
   return `<div class="stack">
-  <div class="row"><span class="tag ${X?'t-x':'t-n'}">${X?'XUẤT':'NHẬP'}</span><h2 style="margin:0">${esc(o.BienSo)}</h2><span class="note" style="margin-left:auto;font-weight:700">${esc(soP(o))}</span></div>
+  <div class="row"><span class="tag ${X?'t-x':'t-n'}">${X?'XUẤT':'NHẬP'}</span><h2 style="margin:0">${esc(nhanXe(o))}</h2><span class="note" style="margin-left:auto;font-weight:700">${esc(soP(o))}</span></div>
   ${stepTags(o)}
   ${f.length?`<div class="row">${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}</div>`:''}
   ${act}
@@ -294,14 +299,14 @@ function vPhieu(){
     <dt>Vào</dt><dd>${fmt(o.GioVao)} (${esc(o.BaoVeVao)})</dd>${o.GioRa?`<dt>Ra</dt><dd>${fmt(o.GioRa)} (${esc(o.BaoVeRa)})</dd>`:''}
     <dt>Chủ hàng</dt><dd>${esc(o.ChuHang)}${o.NTP?': '+esc(o.NTP):''}</dd><dt>Người đăng ký</dt><dd>${esc(o.NguoiDangKy)}</dd>
     <dt>Số phiếu</dt><dd><b>${esc(soP(o))}</b></dd><dt>Giấy đã trình ký</dt><dd>${esc(o.DuChuKy||'–')}</dd>
-    <dt>Phương tiện</dt><dd>${esc(o.LoaiXe)||'–'}</dd><dt>Tài xế</dt><dd>${esc(o.TaiXe)||'–'}${o.CCCD?' · CCCD '+esc(o.CCCD):''}</dd><dt>Hàng</dt><dd>${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)}</dd>
+    <dt>Phương tiện</dt><dd>${esc(o.LoaiXe)||'–'}</dd><dt>${ptOf(o)==='Mang tay'?'Người mang':'Tài xế'}</dt><dd>${esc(o.TaiXe)||'–'}${o.CCCD?' · CCCD '+esc(o.CCCD):''}</dd><dt>Hàng</dt><dd>${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)}</dd>
     ${X?`<dt>Thùng xe lúc vào</dt><dd>${esc(o.HienTrangVao)}${o.HangCoSan?': '+esc(o.HangCoSan):''}</dd>`:''}
     ${o.GioKiem?`<dt>Kiểm 3 bên</dt><dd>${esc(o.KetQuaKiem)} · SL ${esc(o.SLThucTe)} · ${esc(o.ANDV)}, ${esc(o.ThuKho)}, ${esc(o.DaiDienNTP)}${o.GhiChuKiem?' · '+esc(o.GhiChuKiem):''}</dd>`:''}
     ${o.KetQuaRa?`<dt>Lúc ra</dt><dd>${esc(o.KetQuaRa)}${o.GhiChuRa?' · '+esc(o.GhiChuRa):''}</dd>`:''}
     ${o.GioRaSoat?`<dt>Rà soát</dt><dd>${esc(o.NguoiRaSoat)} · ${fmt(o.GioRaSoat)}${o.GhiChuRaSoat?' · '+esc(o.GhiChuRaSoat):''}</dd>`:''}
   </dl></div>
   <button class="btn b-ghost" id="rep">Tạo ảnh báo cáo gửi Zalo</button>
-  <div class="box">${photos(o.AnhGiay,'Giấy '+(X?'xuất':'nhập'))}${photos(o.AnhHang,'Hàng trên xe')}${photos(o.AnhVao,'Thùng xe lúc vào')}${photos(o.AnhTongQuan,'Tổng quan xe')}${photos(o.AnhBienSo,'Biển số')}${photos(o.AnhRa,'Thùng xe lúc ra')}${photos(o.AnhBienSoRa,'Biển số lúc ra')}${photos(o.AnhCabin,'Cabin')}${photos(o.AnhGam,'Gầm xe')}</div>
+  <div class="box">${photos(o.AnhGiay,'Giấy '+(X?'xuất':'nhập'))}${photos(o.AnhHang,ptOf(o)==='Mang tay'?'Hàng mang theo':'Hàng trên xe')}${photos(o.AnhVao,ptOf(o)==='Ô tô'?'Thùng xe lúc vào':'Lúc vào')}${photos(o.AnhTongQuan,ptOf(o)==='Mang tay'?'Người mang hàng':ptOf(o)==='Xe máy'?'Xe máy':'Tổng quan xe')}${photos(o.AnhBienSo,'Biển số')}${photos(o.AnhRa,ptOf(o)==='Ô tô'?'Thùng xe lúc ra':'Lúc ra')}${photos(o.AnhBienSoRa,'Biển số lúc ra')}${photos(o.AnhCabin,'Cabin')}${photos(o.AnhGam,'Gầm xe')}</div>
   ${V.from==='rs'?vRsBox(o):''}
   </div>`}
 
@@ -325,7 +330,7 @@ function vRaSoat(){
   <div class="g2"><label class="f">Từ ngày<input type="date" id="r-tu" value="${R.tu}"></label><label class="f">Đến ngày<input type="date" id="r-den" value="${R.den}"></label>
   <label class="f">Loại<select id="r-loai"><option value="">Nhập và xuất</option><option value="NHAP" ${R.loai==='NHAP'?'selected':''}>Nhập</option><option value="XUAT" ${R.loai==='XUAT'?'selected':''}>Xuất</option></select></label>
   <label class="f">Hiển thị<select id="r-chi"><option value="co" ${R.chi==='co'?'selected':''}>Có cờ, chưa rà soát</option><option value="chua" ${R.chi==='chua'?'selected':''}>Mọi phiếu chưa rà soát</option><option value="all" ${R.chi==='all'?'selected':''}>Tất cả</option></select></label></div>
-  ${L.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}" data-from="rs"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(o.BienSo)}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}${o.GioRaSoat?'<span class="tag t-b">Đã rà soát</span>':''}</div>
+  ${L.map(o=>{const f=flags(o);return `<button class="rec" data-open="${esc(o.ID)}" data-from="rs"><div><div class="t"><span class="tag ${o.Loai==='XUAT'?'t-x':'t-n'}">${o.Loai==='XUAT'?'XUẤT':'NHẬP'}</span><b>${esc(nhanXe(o))}</b>${f.map(x=>`<span class="tag t-w">${esc(x)}</span>`).join('')}${o.GioRaSoat?'<span class="tag t-b">Đã rà soát</span>':''}</div>
   <p><b>${esc(soP(o))}</b> · ${fmt(o.GioVao)} · ${esc(o.HangHoa)}: ${esc(o.SoLuong)} ${esc(o.DVT)} · ${esc(o.ChuHang)}${o.NTP?' '+esc(o.NTP):''}</p></div><span class="go">›</span></button>`}).join('')||'<p class="note">Không có phiếu nào.</p>'}
   <button class="btn b-ghost" id="copy">Chép bảng (dán vào Excel)</button></div>`}
 // Danh mục NTP, bảo vệ: TNAT dự án tự quản lý (mở bằng PIN rà soát), lưu trong file dữ liệu của dự án
@@ -336,7 +341,7 @@ function vDM(){if(PIN===null){V.v='rasoat';return vRaSoat()}const d=duan()||{ntp
   <button class="btn b-navy" id="luudm">Lưu danh mục</button><button class="btn b-ghost" data-go="rasoat">Quay lại</button></div>`}
 function tsv(){const R=V.r;const rows=pList().filter(o=>{const d=ymd(new Date(+o.GioVao));return d>=R.tu&&d<=R.den}).sort((a,b)=>a.GioVao-b.GioVao);
   const H=['Giờ vào','Giờ ra','Loại','Biển số','Chủ hàng','NTP','Người đăng ký','Số phiếu','Hàng','SL','ĐVT','SL thực tế','Kiểm 3 bên','Lúc ra','Cờ','Rà soát'];
-  return [H.join('\t'),...rows.map(o=>[fmt(o.GioVao),fmt(o.GioRa),o.Loai==='XUAT'?'Xuất':'Nhập',o.BienSo,o.ChuHang,o.NTP,o.NguoiDangKy,o.SoGiay,o.HangHoa,o.SoLuong,o.DVT,o.SLThucTe,o.KetQuaKiem,o.KetQuaRa,flags(o).join('; '),o.GioRaSoat?o.NguoiRaSoat:''].map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t'))].join('\n')}
+  return [H.join('\t'),...rows.map(o=>[fmt(o.GioVao),fmt(o.GioRa),o.Loai==='XUAT'?'Xuất':'Nhập',nhanXe(o),o.ChuHang,o.NTP,o.NguoiDangKy,o.SoGiay,o.HangHoa,o.SoLuong,o.DVT,o.SLThucTe,o.KetQuaKiem,o.KetQuaRa,flags(o).join('; '),o.GioRaSoat?o.NguoiRaSoat:''].map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t'))].join('\n')}
 
 function render(){
   const d=duan();
@@ -383,15 +388,15 @@ async function reportImg(o,canhBao,step,noPhotos){
   y+=bh+26;
   // Biển số
   rr(P,y,W-2*P,128,18);g.fillStyle=LIGHT;g.fill();
-  font('700',26);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',P+28,y+44);g.textAlign='right';g.fillText('SỐ PHIẾU',W-P-28,y+44);font('800',34);g.fillStyle=X?NAVY:RED;g.fillText(soP(o),W-P-28,y+108);g.textAlign='left';
-  font('800',66);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),P+28,y+108);
+  font('700',26);g.fillStyle=MUT;g.fillText(o.BienSo?(ptOf(o)==='Xe máy'?'BIỂN SỐ XE MÁY':'BIỂN SỐ XE'):'MANG TAY · NGƯỜI MANG',P+28,y+44);g.textAlign='right';g.fillText('SỐ PHIẾU',W-P-28,y+44);font('800',34);g.fillStyle=X?NAVY:RED;g.fillText(soP(o),W-P-28,y+108);g.textAlign='left';
+  {const bt=String(o.BienSo||o.TaiXe||'');let fs=66;font('800',34);const sw=g.measureText(soP(o)).width;font('800',fs);while(fs>34&&g.measureText(bt).width>W-2*P-84-sw){fs-=4;font('800',fs)}g.fillStyle=NAVY;g.fillText(bt,P+28,y+108)}
   y+=128+26;
   // Bảng thông tin
   const rows=[['Giờ vào',fmtFull(o.GioVao)+(o.BaoVeVao?'  ·  BV '+o.BaoVeVao:'')]];
   if(step==='kiem'&&o.GioKiem)rows.push(['Giờ kiểm',fmtFull(o.GioKiem)]);
   if(o.GioRa&&step==='ra')rows.push(['Giờ ra',fmtFull(o.GioRa)+'  ·  ở trong '+dur(+o.GioRa-+o.GioVao)+(o.BaoVeRa?'  ·  BV '+o.BaoVeRa:'')]);
-  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy+(o.DuChuKy==='Có'?'  ·  giấy đã trình ký đủ':'')],['Phương tiện',o.LoaiXe||'–'],['Tài xế',(o.TaiXe||'–')+(o.CCCD?'  ·  CCCD '+o.CCCD:'')]);
-  if(X)rows.push(['Thùng xe lúc vào',(o.HienTrangVao||'')+(o.HangCoSan?': '+o.HangCoSan:'')]);
+  rows.push(['Chủ hàng',(o.ChuHang||'')+(o.NTP?': '+o.NTP:'')],['Người đăng ký',o.NguoiDangKy+(o.DuChuKy==='Có'?'  ·  giấy đã trình ký đủ':'')],['Phương tiện',o.LoaiXe||'–'],[ptOf(o)==='Mang tay'?'Người mang':'Tài xế',(o.TaiXe||'–')+(o.CCCD?'  ·  CCCD '+o.CCCD:'')]);
+  if(X)rows.push([ptOf(o)==='Ô tô'?'Thùng xe lúc vào':'Lúc vào',(o.HienTrangVao||'')+(o.HangCoSan?': '+o.HangCoSan:'')]);
   rows.push(['Hàng theo giấy',String(o.HangHoa||'')],['Tổng',(o.SoLuong||'')+' '+(o.DVT||'')]);
   if(o.GioKiem&&step!=='vao')rows.push(['Kiểm 3 bên',(o.KetQuaKiem||'')+'  ·  SL thực tế '+(o.SLThucTe||'')+'\nANDV: '+(o.ANDV||'')+'\nThủ kho: '+(o.ThuKho||'')+'\nNTP: '+(o.DaiDienNTP||'')+(o.GhiChuKiem?'\nGhi chú: '+o.GhiChuKiem:'')]);
   if(!canhBao&&f.length)rows.push(['Cờ ghi nhận',f.join(', ')]);
@@ -407,7 +412,7 @@ async function reportImg(o,canhBao,step,noPhotos){
   g.restore();rr(P,y,W-2*P,th,18);g.strokeStyle='#C9D2E3';g.lineWidth=2;g.stroke();
   y+=th+30;
   // Ảnh
-  const PS=step==='ra'?[['AnhGiay','Giấy'],['AnhRa','Lúc ra']]:[['AnhGiay','Giấy'],['AnhHang','Hàng trên xe'],['AnhVao','Thùng xe lúc vào']];
+  const PS=step==='ra'?[['AnhGiay','Giấy'],['AnhRa','Lúc ra']]:[['AnhGiay','Giấy'],['AnhHang','Hàng'],['AnhVao','Lúc vào']];
   const ids=[];PS.forEach(([k,lb])=>{String(o[k]||'').split('\n').filter(Boolean).slice(0,k==='AnhGiay'?1:2).forEach(id=>ids.push([id,lb]))});
   const imgs=noPhotos?[]:(await Promise.all(ids.slice(0,3).map(async([id,lb])=>{const u=await getPhoto(id);const im=u?await loadImg(u):null;return im?[im,lb]:null}))).filter(Boolean);
   if(imgs.length&&!noPhotos){font('700',28,SERIF);g.fillStyle=NAVY;g.fillText('Hình ảnh hiện trường',P,y+30);y+=50;
@@ -425,7 +430,7 @@ async function reportImg(o,canhBao,step,noPhotos){
   const out=document.createElement('canvas');out.width=W;out.height=y;out.getContext('2d').drawImage(c,0,0);
   return out.toDataURL('image/jpeg',.9)}
 function photoSet(o,step){const X=o.Loai==='XUAT';
-  const vao=[['AnhGiay',X?'Giấy xuất':'Giấy nhập'],X?['AnhVao','Thùng xe lúc vào']:['AnhHang','Hàng trên xe'],['AnhTongQuan','Tổng quan xe'],['AnhBienSo','Biển số xe']];
+  const MT=ptOf(o)==='Mang tay';const vao=[['AnhGiay',X?'Giấy xuất':'Giấy nhập'],X?['AnhVao',MT?'Lúc vào':'Thùng xe lúc vào']:['AnhHang',MT?'Hàng mang theo':'Hàng trên xe'],['AnhTongQuan',MT?'Người mang hàng':'Tổng quan xe'],['AnhBienSo','Biển số xe']];
   const ra=[['AnhRa',X?'Hàng trên xe lúc ra':'Thùng xe lúc ra'],['AnhBienSoRa','Biển số lúc ra'],['AnhCabin','Cabin xe'],['AnhGam','Gầm xe']];
   const pick=list=>list.map(([k,lb])=>{const a=String(o[k]||'').split('\n').filter(Boolean);return a.length?[a[a.length-1],lb]:null}).filter(Boolean);
   let r=pick(step==='ra'?ra:vao);if(step==='ra'&&r.length<4)r=r.concat(pick([['AnhTongQuan','Tổng quan xe (lúc vào)'],['AnhBienSo','Biển số (lúc vào)']])).slice(0,4);return r}
@@ -451,7 +456,7 @@ async function photoImg(o,canhBao,step){
   font('700',38,SERIF);g.fillStyle=NAVY;g.fillText('HÌNH ẢNH HIỆN TRƯỜNG',P+160,66);
   font('700',26);g.fillStyle=canhBao?RED:MUT;g.fillText((canhBao?'⚠ CẢNH BÁO · ':'')+(X?'XUẤT VT-TB · ':'NHẬP VT-TB · ')+LB[step],P+160,104);
   font('600',24);g.fillStyle=MUT;g.fillText(d.ten||DA,P+160,136);
-  g.textAlign='right';font('700',24);g.fillStyle=MUT;g.fillText('BIỂN SỐ XE',W-P,58);font('800',50);g.fillStyle=NAVY;g.fillText(String(o.BienSo||''),W-P,112);font('800',26);g.fillStyle=X?NAVY:RED;g.fillText('Số phiếu '+soP(o),W-P,142);g.textAlign='left';
+  g.textAlign='right';font('700',24);g.fillStyle=MUT;g.fillText(o.BienSo?'BIỂN SỐ XE':'MANG TAY',W-P,58);font('800',50);g.fillStyle=NAVY;g.fillText(String(o.BienSo||o.TaiXe||''),W-P,112);font('800',26);g.fillStyle=X?NAVY:RED;g.fillText('Số phiếu '+soP(o),W-P,142);g.textAlign='left';
   g.fillStyle=RED;g.fillRect(P,HH-4,Wc,4);
   const y0=HH+12;
   slots.forEach(([x,yy,cw,ch],i)=>{const y=y0+yy,it=imgs[i];g.save();rr(x,y,cw,ch,16);g.clip();g.fillStyle='#1B2433';g.fillRect(x,y,cw,ch);
@@ -501,14 +506,14 @@ document.addEventListener('click',async e=>{
   else if(t.id==='rep'){showReport(V.id,!!flags(G.phieu.find(x=>x.ID===V.id)||{}).length&&!(G.phieu.find(x=>x.ID===V.id)||{}).GioRa)}
   else if(t.id==='docgiay'){readF();if(F._docImg||(F.AnhGiay&&F.AnhGiay.length))docGiay(F._docImg||F.AnhGiay[0])}
   else if(t.id==='luuvao'){readF();if(missVao().length)return;wait('Đang lưu, đang gửi ảnh...');
-    try{const rv=await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.BienSo.trim().toUpperCase()}));wait();toast('Đã lưu phiếu '+((rv&&rv.so)||'')+'. Cho xe vào.');await load();go('home');if(rv&&rv.id)showReport(rv.id,false,'vao')}catch(err){wait();toast(err.message,1)}}
+    try{const rv=await api('vao',Object.assign({},F,{DuAn:DA,BaoVeVao:guard(),BienSo:F.PT==='Mang tay'?'':F.BienSo.trim().toUpperCase(),LoaiXe:F.PT==='Ô tô'?F.LoaiXe:F.PT,AnhBienSo:F.PT==='Mang tay'?[]:F.AnhBienSo}));wait();toast('Đã lưu phiếu '+((rv&&rv.so)||'')+'. Cho xe vào.');await load();go('home');if(rv&&rv.id)showReport(rv.id,false,'vao')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='luukiem'){readF();if(!F.ANDV||!F.ThuKho||!F.DaiDienNTP||!F.SLThucTe||!F.KetQuaKiem||(F.KetQuaKiem==='Lệch'&&!F.GhiChuKiem)){toast('Điền đủ 3 bên, số lượng và kết quả',1);return}
     const lech=F.KetQuaKiem==='Lệch';wait('Đang lưu...');try{await api('kiem',Object.assign({ID:V.id,DuAn:daOf(V.id)},F));wait();toast('Đã ghi kiểm tra 3 bên',lech);await load();F={};render();showReport(V.id,lech,'kiem')}catch(err){wait();toast(err.message,1)}}
-  else if(t.id==='luura'){readF();const o=G.phieu.find(x=>x.ID===V.id);if(!F.KetQuaRa){toast('Chọn kết quả lúc ra',1);return}if(!(F.AnhRa||[]).length){toast('Chụp ảnh thùng xe lúc ra',1);return}
+  else if(t.id==='luura'){readF();const o=G.phieu.find(x=>x.ID===V.id);if(!F.KetQuaRa){toast('Chọn kết quả lúc ra',1);return}if(!(F.AnhRa||[]).length){toast('Chụp ảnh lúc ra',1);return}const PT=ptOf(o);
     const bad=F.KetQuaRa==='Còn hàng'||F.KetQuaRa==='Không khớp';if(bad&&!F.GhiChuRa){toast('Ghi chú lý do',1);return}
-    if(!bad){const mm=[['AnhBienSoRa','biển số'],['AnhCabin','cabin'],['AnhGam','gầm xe']].filter(([k])=>!(F[k]||[]).length).map(x=>x[1]);if(mm.length){toast('Chụp thêm ảnh: '+mm.join(', '),1);return}}
+    if(!bad){const mm=(PT==='Mang tay'?[]:PT==='Xe máy'?[['AnhBienSoRa','biển số']]:[['AnhBienSoRa','biển số'],['AnhCabin','cabin'],['AnhGam','gầm xe']]).filter(([k])=>!(F[k]||[]).length).map(x=>x[1]);if(mm.length){toast('Chụp thêm ảnh: '+mm.join(', '),1);return}}
     wait('Đang lưu...');try{const r=await api('ra',{ID:V.id,DuAn:daOf(V.id),KetQuaRa:F.KetQuaRa,GhiChuRa:F.GhiChuRa||'',AnhRa:F.AnhRa,AnhBienSoRa:F.AnhBienSoRa||[],AnhCabin:F.AnhCabin||[],AnhGam:F.AnhGam||[],BaoVeRa:guard()});wait();
-      toast(r.giuLai?'Đã ghi nhận. Giữ xe lại, báo Trưởng nhóm AT.':'Xe '+o.BienSo+' đã ra.',r.giuLai);const pid=V.id;await load();if(r.giuLai){F={};render()}else go('home');showReport(pid,!!r.giuLai,'ra')}catch(err){wait();toast(err.message,1)}}
+      toast(r.giuLai?'Đã ghi nhận. Giữ lại, báo Trưởng nhóm AT.':nhanXe(o)+' đã ra.',r.giuLai);const pid=V.id;await load();if(r.giuLai){F={};render()}else go('home');showReport(pid,!!r.giuLai,'ra')}catch(err){wait();toast(err.message,1)}}
   else if(t.id==='okpin'){const pin=$('#pin').value,nm=$('#rsname').value.trim();
     try{const r=await api('pin',{pin,DuAn:DA});if(!r.ok){toast('Sai mã PIN',1);return}const ten=r.ten||nm;if(!ten){toast('Nhập tên người rà soát',1);return}PIN=pin;LS.set('an-rs',ten);toast('Xin chào '+ten);render()}catch(err){toast(err.message,1)}}
   else if(t.id==='luurs'){readF();wait('Đang lưu...');try{await api('rasoat',{ID:V.id,DuAn:daOf(V.id),pin:PIN,NguoiRaSoat:LS.get('an-rs',''),GhiChuRaSoat:F.GhiChuRaSoat||'',bo:!!t.dataset.bo});wait();toast('Đã cập nhật');await load();go('rasoat')}catch(err){wait();toast(err.message,1)}}
