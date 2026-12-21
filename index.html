@@ -251,6 +251,7 @@ function vVao(){
   </div>
   <div class="box stack"><h3>2. Phương tiện và hàng</h3>
     <p class="note">Hàng đi bằng gì? <b style="color:var(--red2)">*</b></p>${seg('PT',['Ô tô','Xe máy','Mang tay'])}
+    ${F.PT==='Ô tô'?'<p class="note">Ô tô gồm mọi loại xe 4 bánh trở lên: xe tải, xe ben, xe bán tải, xe cẩu, xe bồn... Chọn đúng loại ở ô "Tên/loại ô tô".</p>':''}
     ${F.PT==='Mang tay'?`${pick('AnhTongQuan','Người mang hàng')}
     <div class="g2">${inp('TaiXe','Họ tên người mang',1)}${inp('CCCD','Số CCCD',0,'inputmode="numeric" autocomplete="off"')}</div>`
     :`<div class="g2"><div class="stack">${pick('AnhTongQuan',F.PT==='Xe máy'?'Xe máy và người chở':'Tổng quan xe')}</div><div class="stack">${pick('AnhBienSo','Biển số xe')}</div></div>
