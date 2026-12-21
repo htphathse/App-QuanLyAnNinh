@@ -580,7 +580,7 @@ function ghiSo_(o, t) {
   const tg = loai === 'XUAT' ? (o.GioRa || t) : (o.GioVao || t);
   const gio = Utilities.formatDate(new Date(Number(tg) || tg), TZ, 'dd/MM/yyyy HH:mm');
   const dv = o.ChuHang === 'NTP' ? (o.NTP || 'NTP') : 'BCH Phước Thành';
-  const ghiChu = [o.Co, loai === 'NHAP' && o.HienTrangVao === 'Ở lại công trình' ? 'Xe/máy là hàng nhập, ở lại công trình' : '', o.KetQuaKiem === 'Lệch' ? 'Lệch khi kiểm: ' + (o.GhiChuKiem || '') : ''].filter(Boolean).join('; ');
+  const ghiChu = [o.Co, loai === 'NHAP' && o.HienTrangVao === 'Ở lại công trình' ? 'Phương tiện này là thiết bị nhập vào công trình' : '', o.KetQuaKiem === 'Lệch' ? 'Lệch khi kiểm: ' + (o.GhiChuKiem || '') : ''].filter(Boolean).join('; ');
   // dòng trống đầu tiên từ dòng 7 (theo cột STT)
   const n = Math.max(sh.getLastRow() - SO_DONG1 + 1, 0);
   const stt = n ? sh.getRange(SO_DONG1, 1, n, 1).getValues().map(r => r[0]) : [];
