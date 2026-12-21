@@ -262,7 +262,7 @@ function vVao(){
     ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
     <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
     <datalist id="dvt">${['tấn','kg','m³','tấm','bộ','cái','cuộn','bao','cây','chuyến'].map(u=>`<option value="${u}">`).join('')}</datalist>
-    ${!X&&F.PT!=='Mang tay'&&F.PT!=='Xe thô sơ'?`<label class="sign ${oLai(F)?'on':''}"><input type="checkbox" id="olai" ${oLai(F)?'checked':''}><span>Phương tiện này là thiết bị nhập vào công trình<br><small style="font-weight:500">Ví dụ xe cẩu thùng, xe nâng tự chạy vào làm việc. Bước 3 chỉ xác nhận thiết bị đã nhập, không cần cho xe ra.</small></span></label>`:''}
+    ${!X&&F.PT!=='Mang tay'&&F.PT!=='Xe thô sơ'?`<label class="sign ${oLai(F)?'on':''}"><input type="checkbox" id="olai" ${oLai(F)?'checked':''}><span>Phương tiện này là thiết bị nhập vào công trình <span style="font-weight:500">(nếu có)</span><br><small style="font-weight:500">Ví dụ xe cẩu thùng, xe nâng tự chạy vào làm việc. Bước 3 chỉ xác nhận thiết bị đã nhập, không cần cho xe ra.</small></span></label>`:''}
     ${X||oLai(F)?'':pick('AnhHang',F.PT==='Mang tay'?'Chụp hàng mang theo (bắt buộc)':'Chụp hàng trên xe (bắt buộc)')}
   </div>
   ${X?`<div class="box stack"><h3>3. ${F.PT==='Ô tô'?'Hiện trạng thùng xe lúc vào':'Hiện trạng lúc vào (có mang sẵn hàng không)'}</h3>${seg('HienTrangVao',['Thùng rỗng','Có sẵn hàng'])}
