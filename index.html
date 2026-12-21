@@ -70,7 +70,7 @@ dd{white-space:pre-line}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:15px}
 dt{color:var(--mut)}dd{margin:0;font-weight:600}
 .ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
-.ph button{border:0;padding:0;background:#ddd;border-radius:10px;aspect-ratio:1;overflow:hidden;display:grid;place-items:center;font-size:12px;color:var(--mut)}
+.ph button{border:0;padding:0;background:#ddd;border-radius:10px;aspect-ratio:4/3;cursor:zoom-in;overflow:hidden;display:grid;place-items:center;font-size:12px;color:var(--mut)}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .kpi div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
@@ -271,7 +271,7 @@ function vVao(){
 function vPhieu(){
   const o=G.phieu.find(x=>x.ID===V.id);if(!o)return '<p class="note">Không tìm thấy phiếu.</p>';
   const X=o.Loai==='XUAT',f=flags(o);
-  const photos=(ids,label)=>{const a=String(ids||'').split('\n').filter(Boolean);return a.length?`<h3 style="margin-top:6px">${label}</h3><div class="ph">${a.map(id=>`<button data-ph="${esc(id)}">${photoCache[id]?`<img src="${esc(photoCache[id])}" alt="${label}">`:'Bấm xem ảnh'}</button>`).join('')}</div>`:''};
+  const photos=(ids,label)=>{const a=String(ids||'').split('\n').filter(Boolean);return a.length?`<h3 style="margin-top:6px">${label}</h3><div class="ph">${a.map(id=>`<button data-ph="${esc(id)}">${photoCache[id]?`<img src="${esc(photoCache[id])}" alt="${label}">`:'<span class="ld">Đang tải ảnh...</span>'}</button>`).join('')}</div>`:''};
   let act='';
   if(o.TrangThai==='TRONG'){
     act=`<div class="box stack"><h3>Bước 2 · Kiểm đếm ${X?'hàng lên xe':'nhận hàng'}: đủ 3 bên</h3>
@@ -348,7 +348,18 @@ function render(){
   $('#sub').textContent=d?d.ten:'Nhập xuất vật tư thiết bị';
   if(!d){$('#app').innerHTML=vPickDA();return}
   $('#app').innerHTML=V.v==='vao'?vVao():V.v==='phieu'?vPhieu():V.v==='rasoat'?vRaSoat():V.v==='dm'?vDM():vHome();
+  if(V.v==='phieu')taiAnh();
 }
+// Tự tải và hiện ảnh trong chi tiết phiếu (3 ảnh một lúc); bấm ảnh để phóng to
+let taiAnhChay=0;
+async function taiAnh(){if(taiAnhChay)return;taiAnhChay=1;try{
+  const ds=[...new Set([...document.querySelectorAll('#app [data-ph]')].map(b=>b.dataset.ph).filter(id=>!photoCache[id]))];
+  const gan=id=>document.querySelectorAll('#app [data-ph]').forEach(b=>{if(b.dataset.ph===id&&photoCache[id]&&!b.querySelector('img'))b.innerHTML=`<img src="${esc(photoCache[id])}" alt="Ảnh">`});
+  const loi=id=>document.querySelectorAll('#app [data-ph]').forEach(b=>{if(b.dataset.ph===id)b.innerHTML='<span class="ld">Không tải được, bấm thử lại</span>'});
+  let i=0;const chay=async()=>{while(i<ds.length){const id=ds[i++];try{photoCache[id]=await api('photo',id);gan(id)}catch(e){loi(id)}}};
+  await Promise.all([chay(),chay(),chay()]);
+  document.querySelectorAll('#app [data-ph]').forEach(b=>gan(b.dataset.ph));
+}finally{taiAnhChay=0}}
 function go(v,extra){V=Object.assign({v},extra||{});if(v==='vao'){}else if(v==='phieu')F={};render();scrollTo(0,0)}
 
 
