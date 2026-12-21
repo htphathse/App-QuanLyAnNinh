@@ -326,7 +326,7 @@ function ra_(d) {
     const bad = d.KetQuaRa === 'Còn hàng' || d.KetQuaRa === 'Không khớp';
     let co = o.Co;
     if (bad) co = addFlag_(co, o.Loai === 'XUAT' ? 'Hàng lúc ra không khớp' : 'Xe nhập ra còn hàng');
-    if (t - Number(o.GioVao) > 4 * 3600000) co = addFlag_(co, 'Ở trong quá 4 giờ');
+    if (o.HienTrangVao !== 'Ở lại công trình' && t - Number(o.GioVao) > 4 * 3600000) co = addFlag_(co, 'Ở trong quá 4 giờ');
     const upd = { KetQuaRa: d.KetQuaRa, GhiChuRa: d.GhiChuRa || '', AnhRa: [o.AnhRa, anh].filter(Boolean).join('\n'), Co: co };
     [['AnhBienSoRa', 'biensora'], ['AnhCabin', 'cabin'], ['AnhGam', 'gam']].forEach(([k, n]) => {
       const v = savePhotos_(d[k], o, t, n); if (v) upd[k] = [o[k], v].filter(Boolean).join('\n'); });
@@ -580,7 +580,7 @@ function ghiSo_(o, t) {
   const tg = loai === 'XUAT' ? (o.GioRa || t) : (o.GioVao || t);
   const gio = Utilities.formatDate(new Date(Number(tg) || tg), TZ, 'dd/MM/yyyy HH:mm');
   const dv = o.ChuHang === 'NTP' ? (o.NTP || 'NTP') : 'BCH Phước Thành';
-  const ghiChu = [o.Co, o.KetQuaKiem === 'Lệch' ? 'Lệch khi kiểm: ' + (o.GhiChuKiem || '') : ''].filter(Boolean).join('; ');
+  const ghiChu = [o.Co, loai === 'NHAP' && o.HienTrangVao === 'Ở lại công trình' ? 'Xe/máy là hàng nhập, ở lại công trình' : '', o.KetQuaKiem === 'Lệch' ? 'Lệch khi kiểm: ' + (o.GhiChuKiem || '') : ''].filter(Boolean).join('; ');
   // dòng trống đầu tiên từ dòng 7 (theo cột STT)
   const n = Math.max(sh.getLastRow() - SO_DONG1 + 1, 0);
   const stt = n ? sh.getRange(SO_DONG1, 1, n, 1).getValues().map(r => r[0]) : [];
