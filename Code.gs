@@ -427,12 +427,18 @@ function callGemini_(key, body) {
   const models = (P.getProperty('GEMINI_MODEL') || 'gemini-flash-latest,gemini-2.5-flash,gemini-flash-lite-latest').split(',').map(x => x.trim()).filter(Boolean);
   let last = null;
   for (const model of models) {
+    // Tắt/giảm "suy nghĩ" của AI cho nhanh (đọc giấy không cần suy luận dài): 2.5 dùng thinkingBudget, các bản mới dùng thinkingLevel
+    const tc = /2\.5/.test(model) ? (/lite/.test(model) ? null : { thinkingBudget: 0 }) : { thinkingLevel: 'minimal' };
+    let think = !!tc;
     for (let k = 0; k < 3; k++) {
+      const b = JSON.parse(JSON.stringify(body));
+      if (think) b.generationConfig = Object.assign({}, b.generationConfig, { thinkingConfig: tc });
       const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body) });
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify(b) });
       const c = res.getResponseCode();
       if (c === 200) return { model: model, json: JSON.parse(res.getContentText()) };
       last = { code: c, text: res.getContentText().slice(0, 300), model: model };
+      if (c === 400 && think && /think/i.test(last.text)) { think = false; k--; continue; } // model không nhận cấu hình: gửi lại không kèm
       if (c === 404) break;                       // model không có: sang model khác
       if ([429, 500, 503].indexOf(c) < 0) throw new Error('AI đọc giấy lỗi ' + c + ': ' + last.text);
       Utilities.sleep(1500 * (k + 1));

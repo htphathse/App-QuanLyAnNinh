@@ -38,6 +38,7 @@ label.f b{color:var(--red2)}
 input,select,textarea{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;font-size:16px}
 textarea{min-height:64px;resize:vertical}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.aiwait{margin:0;padding:10px 12px;border-radius:10px;background:#FFF4D6;color:#7A5300;font-weight:600;font-size:14px;animation:aiw 1.2s ease-in-out infinite alternate}@keyframes aiw{from{opacity:.65}to{opacity:1}}
 .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
 .seg button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:15px;font-weight:600;line-height:1.2}
 .seg button[aria-pressed=true]{border-color:var(--navy);background:var(--nsoft);color:var(--navy)}
@@ -114,7 +115,7 @@ const photoCache={};
 
 // ---------- API ----------
 async function api(action,data){
-  if(DEMO)return demoApi(action,data);
+  if(DEMO){if(action==='doc'&&!(data&&data.kind))await new Promise(r=>setTimeout(r,1500));return demoApi(action,data)}
   let r;
   if(action==='getData')r=await fetch(API+'?action=getData&da='+encodeURIComponent(DA),{cache:'no-store'});
   else if(action==='photo')r=await fetch(API+'?action=photo&id='+encodeURIComponent(data),{cache:'force-cache'});
@@ -186,21 +187,23 @@ async function docBS(f0,fill){wait('Đang đọc biển số...');
     else{const o=G.phieu.find(x=>x.ID===V.id);if(o&&norm(o.BienSo)!==norm(r.BienSo))toast('Cảnh báo: biển số lúc ra đọc được '+r.BienSo+', khác lúc vào '+o.BienSo+'.',1);else toast('Biển số khớp lúc vào: '+r.BienSo)}}
   catch(err){wait();toast('Không đọc được biển số: '+err.message,1)}}
 const norm=x=>String(x||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+// Đọc giấy chạy nền: bảo vệ vẫn chụp xe, gõ biển số trong lúc AI đọc
 async function docGiay(img){
-  wait('Đang đọc giấy...');
-  try{const r=await api('doc',{img,loai:F.Loai});readF();const d=duan()||{ntp:[]};F._auto=F._auto||{};let n=0;
+  const myF=F;if(myF._dang)return;myF._dang=1;readF();render();
+  const conLai=()=>F===myF&&V.v==='vao';
+  try{const r=await api('doc',{img,loai:myF.Loai});myF._dang=0;if(!conLai())return;readF();const d=duan()||{ntp:[]};F._auto=F._auto||{};let n=0;
     const set=(k,v)=>{v=String(v||'').trim();if(!v||String(F[k]||'').trim())return;F[k]=v;F._auto[k]=1;n++};
     if(r.ChuHang&&!F.ChuHang){const c=/ntp|thầu phụ/i.test(r.ChuHang)?'NTP':/phước|phuoc/i.test(r.ChuHang)?'Phước Thành':'';if(c){F.ChuHang=c;n++}}
     if(r.NTP&&!F.NTP){const low=s=>s.toLowerCase().normalize('NFC');const m=d.ntp.find(x=>low(x).includes(low(r.NTP))||low(r.NTP).includes(low(x).replace(/^ntp\s*/,'')));if(m){F.NTP=m;if(!F.ChuHang)F.ChuHang='NTP';n++}}
     ['NguoiDangKy','TaiXe','HangHoa','DVT'].forEach(k=>set(k,r[k]));
     set('SoLuong',String(r.SoLuong||'').replace(/[^\d.,]/g,''));
     if(r.BienSo)set('BienSo',String(r.BienSo).toUpperCase());
-    wait();render();
+    render();
     const lech=(r.LoaiGiay==='RA'&&F.Loai==='NHAP')||(r.LoaiGiay==='VAO'&&F.Loai==='XUAT');
     const msg=(n?'Đã tự điền '+n+' mục'+(r.soDong>1?', '+r.soDong+' dòng hàng':'')+'. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.')+(r.nguon==='ocr'?' (AI chưa sẵn sàng, tạm đọc bằng OCR thường nên có thể thiếu dòng hàng. Bấm Đọc lại giấy sau ít phút.)':'');
     if(lech)toast('Chú ý: giấy đánh dấu '+(r.LoaiGiay==='RA'?'RA':'VÀO')+' nhưng đang ghi phiếu '+(F.Loai==='XUAT'?'XUẤT':'NHẬP')+'. Kiểm tra lại.',1);
     toast(msg,!n||r.nguon==='ocr')}
-  catch(err){wait();toast('Không đọc được giấy: '+err.message,1)}}
+  catch(err){myF._dang=0;if(conLai()){readF();render()}toast('Không đọc được giấy: '+err.message,1)}}
 const area=(k,label,req)=>`<label class="f${F._auto&&F._auto[k]?' auto':''}"><span>${esc(label)}${req?' <b>*</b>':''}${F._auto&&F._auto[k]?' <i>· tự điền, kiểm tra lại</i>':''}</span><textarea id="f-${k}" data-k="${k}" rows="${Math.min(12,Math.max(2,String(F[k]||'').split('\n').length+1))}">${esc(F[k]||'')}</textarea></label>`;
 function readF(){document.querySelectorAll('[data-k]').forEach(e=>{F[e.dataset.k]=e.value})}
 function stepTags(o){const s=o.Loai==='XUAT'?['02 Giấy đủ ký','03 Chụp xe vào','04 Kiểm 3 bên','05 Xe ra']:['02 Đăng ký','03 Ghi phiếu','04 Kiểm 3 bên','05 Xe ra'];
@@ -248,7 +251,7 @@ function vVao(){
     ${inp('NguoiDangKy',F.ChuHang==='NTP'?'Người đăng ký (BCH NTP)':'Người đăng ký (Thủ kho)',1)}
     <p class="note">Số phiếu ${X?'xuất':'nhập'} tự cấp khi lưu, dạng <b>${(()=>{const t=new Date();return String(t.getFullYear()).slice(2)+pad(t.getMonth()+1)+pad(t.getDate())})()}-${X?'GX':'GN'}-01</b>.</p>
     ${pick('AnhGiay','Chụp giấy '+(X?'xuất':'nhập')+' (bắt buộc)')}
-    ${F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
+    ${F._dang?`<p class="aiwait">AI đang đọc giấy (khoảng 5–15 giây). Mình cứ chụp xe, biển số tiếp, đọc xong app tự điền.</p>`:F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
   <div class="box stack"><h3>2. Phương tiện và hàng</h3>
     <p class="note">Hàng đi bằng gì? <b style="color:var(--red2)">*</b></p>${seg('PT',['Ô tô','Xe máy','Mang tay'])}
@@ -545,7 +548,7 @@ document.addEventListener('change',async e=>{
   else if(t.id==='kyok'){readF();F.DuChuKy=t.checked?'Có':'';render()}
   else if(t.id==='olai'){readF();F.HienTrangVao=t.checked?'Ở lại công trình':'';render()}
   else if(t.dataset.up){readF();const k=t.dataset.up;F[k]=F[k]||[];const n0=F[k].length,f0=t.files[0];wait('Đang xử lý ảnh...');const d0=duan()||{},ST=['Phước Thành · '+(d0.ten||DA),'BV: '+(guard()||'')+(F.BienSo?' · Xe '+String(F.BienSo).toUpperCase():(V.id&&G.phieu.find(x=>x.ID===V.id)?' · Xe '+G.phieu.find(x=>x.ID===V.id).BienSo:''))];for(const f of t.files){const s=await shrink(f,0,0,ST,k!=='AnhGiay');if(s)F[k].push(s)}wait();render();
-    if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,2200,.85);docGiay(F._docImg)}}
+    if(k==='AnhGiay'&&F[k].length>n0&&f0){F._docImg=await shrink(f0,1600,.8);docGiay(F._docImg)}}
   else if(t.dataset.k==='NTP'){readF();render()}
   else if(['r-tu','r-den','r-loai','r-chi'].includes(t.id)){V.r[t.id.slice(2)]=t.value;render()}
 });
