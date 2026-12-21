@@ -189,7 +189,7 @@ async function docBS(f0,fill){wait('Đang đọc biển số...');
 const norm=x=>String(x||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 // Đọc giấy chạy nền: bảo vệ vẫn chụp xe, gõ biển số trong lúc AI đọc
 async function docGiay(img){
-  const myF=F;if(myF._dang)return;myF._dang=1;readF();render();
+  const myF=F;if(myF._dang)return;myF._dang=1;myF._docLoi='';myF._t0=Date.now();readF();render();
   const conLai=()=>F===myF&&V.v==='vao';
   try{const r=await api('doc',{img,loai:myF.Loai});myF._dang=0;if(!conLai())return;readF();const d=duan()||{ntp:[]};F._auto=F._auto||{};let n=0;
     const set=(k,v)=>{v=String(v||'').trim();if(!v||String(F[k]||'').trim())return;F[k]=v;F._auto[k]=1;n++};
@@ -198,12 +198,13 @@ async function docGiay(img){
     ['NguoiDangKy','TaiXe','HangHoa','DVT'].forEach(k=>set(k,r[k]));
     set('SoLuong',String(r.SoLuong||'').replace(/[^\d.,]/g,''));
     if(r.BienSo)set('BienSo',String(r.BienSo).toUpperCase());
+    myF._docKQ=(n?'AI đã điền '+n+' mục':'AI không đọc được chữ trên giấy, vui lòng nhập tay')+' ('+Math.round((Date.now()-myF._t0)/1000)+' giây'+(r.nguon==='ocr'?', đọc bằng OCR dự phòng':'')+').';
     render();
     const lech=(r.LoaiGiay==='RA'&&F.Loai==='NHAP')||(r.LoaiGiay==='VAO'&&F.Loai==='XUAT');
     const msg=(n?'Đã tự điền '+n+' mục'+(r.soDong>1?', '+r.soDong+' dòng hàng':'')+'. Ô vàng: kiểm tra lại với giấy.':'Không đọc được thông tin, vui lòng nhập tay.')+(r.nguon==='ocr'?' (AI chưa sẵn sàng, tạm đọc bằng OCR thường nên có thể thiếu dòng hàng. Bấm Đọc lại giấy sau ít phút.)':'');
     if(lech)toast('Chú ý: giấy đánh dấu '+(r.LoaiGiay==='RA'?'RA':'VÀO')+' nhưng đang ghi phiếu '+(F.Loai==='XUAT'?'XUẤT':'NHẬP')+'. Kiểm tra lại.',1);
     toast(msg,!n||r.nguon==='ocr')}
-  catch(err){myF._dang=0;if(conLai()){readF();render()}toast('Không đọc được giấy: '+err.message,1)}}
+  catch(err){myF._dang=0;myF._docLoi='Không đọc được giấy: '+err.message;if(conLai()){readF();render()}toast('Không đọc được giấy: '+err.message,1)}}
 const area=(k,label,req)=>`<label class="f${F._auto&&F._auto[k]?' auto':''}"><span>${esc(label)}${req?' <b>*</b>':''}${F._auto&&F._auto[k]?' <i>· tự điền, kiểm tra lại</i>':''}</span><textarea id="f-${k}" data-k="${k}" rows="${Math.min(12,Math.max(2,String(F[k]||'').split('\n').length+1))}">${esc(F[k]||'')}</textarea></label>`;
 function readF(){document.querySelectorAll('[data-k]').forEach(e=>{F[e.dataset.k]=e.value})}
 function stepTags(o){const s=o.Loai==='XUAT'?['02 Giấy đủ ký','03 Chụp xe vào','04 Kiểm 3 bên','05 Xe ra']:['02 Đăng ký','03 Ghi phiếu','04 Kiểm 3 bên','05 Xe ra'];
@@ -251,7 +252,7 @@ function vVao(){
     ${inp('NguoiDangKy',F.ChuHang==='NTP'?'Người đăng ký (BCH NTP)':'Người đăng ký (Thủ kho)',1)}
     <p class="note">Số phiếu ${X?'xuất':'nhập'} tự cấp khi lưu, dạng <b>${(()=>{const t=new Date();return String(t.getFullYear()).slice(2)+pad(t.getMonth()+1)+pad(t.getDate())})()}-${X?'GX':'GN'}-01</b>.</p>
     ${pick('AnhGiay','Chụp giấy '+(X?'xuất':'nhập')+' (bắt buộc)')}
-    ${F._dang?`<p class="aiwait">AI đang đọc giấy (khoảng 5–15 giây). Bạn cứ chụp xe, biển số tiếp, đọc xong app tự điền.</p>`:F.AnhGiay&&F.AnhGiay.length?`<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
+    ${F._dang?`<p class="aiwait">AI đang đọc giấy (khoảng 5–15 giây). Bạn cứ chụp xe, biển số tiếp, đọc xong app tự điền.</p>`:F.AnhGiay&&F.AnhGiay.length?`${F._docLoi?`<p class="err">${esc(F._docLoi)}</p>`:F._docKQ?`<p class="note">${esc(F._docKQ)}</p>`:''}<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
   </div>
   <div class="box stack"><h3>2. Phương tiện và hàng</h3>
     <p class="note">Hàng đi bằng gì? <b style="color:var(--red2)">*</b></p>${seg('PT',['Ô tô','Xe máy','Mang tay'])}

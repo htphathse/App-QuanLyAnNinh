@@ -438,7 +438,7 @@ function callGemini_(key, body) {
       const c = res.getResponseCode();
       if (c === 200) return { model: model, json: JSON.parse(res.getContentText()) };
       last = { code: c, text: res.getContentText().slice(0, 300), model: model };
-      if (c === 400 && think && /think/i.test(last.text)) { think = false; k--; continue; } // model không nhận cấu hình: gửi lại không kèm
+      if (c === 400 && think) { think = false; k--; continue; } // model không nhận cấu hình: gửi lại không kèm
       if (c === 404) break;                       // model không có: sang model khác
       if ([429, 500, 503].indexOf(c) < 0) throw new Error('AI đọc giấy lỗi ' + c + ': ' + last.text);
       Utilities.sleep(1500 * (k + 1));
