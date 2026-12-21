@@ -248,15 +248,18 @@ function vVao(){
   <div><h2>Bước 1 · Xe vào cổng</h2><p class="note">${X?'XUẤT':'NHẬP'} VT-TB · ${esc(d.ten)}</p></div>
   <label class="sign ${F.DuChuKy==='Có'?'on':''}"><input type="checkbox" id="kyok" ${F.DuChuKy==='Có'?'checked':''}><span>Có giấy ${X?'xuất':'nhập'} đã trình ký đầy đủ<br><small style="font-weight:500">${X?'Giấy xuất do Thủ kho (Phước Thành) hoặc BCH NTP lập. Thiếu chữ ký: KHÔNG cho xe vào cổng.':'Giấy nhập do Thủ kho (Phước Thành) hoặc BCH NTP lập. Thiếu chữ ký: báo người đăng ký bổ sung.'}</small></span></label>
   ${F.DuChuKy!=='Có'?`<div class="stop">Chưa xác nhận giấy ${X?'xuất':'nhập'} đã trình ký đầy đủ. Chưa cho xe vào.</div>`:''}
-  <div class="box stack"><h3>1. Giấy ${X?'xuất':'nhập'} VT-TB</h3>
+  <div class="box stack"><h3>1. Giấy ${X?'xuất':'nhập'} và hàng</h3>
     <p class="note">Chủ hàng <b style="color:var(--red2)">*</b></p>${seg('ChuHang',['Phước Thành','NTP'])}
     ${F.ChuHang==='NTP'?`<label class="f"><span>Tên NTP <b>*</b></span><select data-k="NTP"><option value="">Chọn NTP</option>${d.ntp.map(n=>`<option ${n===F.NTP?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
     ${inp('NguoiDangKy',F.ChuHang==='NTP'?'Người đăng ký (BCH NTP)':'Người đăng ký (Thủ kho)',1)}
     <p class="note">Số phiếu ${X?'xuất':'nhập'} tự cấp khi lưu, dạng <b>${(()=>{const t=new Date();return String(t.getFullYear()).slice(2)+pad(t.getMonth()+1)+pad(t.getDate())})()}-${X?'GX':'GN'}-01</b>.</p>
     ${pick('AnhGiay','Chụp giấy '+(X?'xuất':'nhập')+' (bắt buộc)')}
-    ${F._dang?`<p class="aiwait">AI đang đọc giấy… <b>0 giây</b>. Bạn cứ chụp xe, biển số tiếp, đọc xong app tự điền.</p>`:F.AnhGiay&&F.AnhGiay.length?`${F._docLoi?`<p class="err">${esc(F._docLoi)}</p>`:F._docKQ?`<p class="note">${esc(F._docKQ)}</p>`:''}<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn xe, hàng, số lượng.</p>'}
+    ${F._dang?`<p class="aiwait">AI đang đọc giấy… <b>0 giây</b>. Bạn cứ chụp xe, biển số tiếp, đọc xong app tự điền.</p>`:F.AnhGiay&&F.AnhGiay.length?`${F._docLoi?`<p class="err">${esc(F._docLoi)}</p>`:F._docKQ?`<p class="note">${esc(F._docKQ)}</p>`:''}<button class="btn sm b-ghost docbtn" id="docgiay">Đọc lại giấy, tự điền phiếu</button>`:'<p class="note">Chụp giấy xong, app tự đọc và điền sẵn hàng, số lượng bên dưới.</p>'}
+    ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
+    <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
+    <datalist id="dvt">${['tấn','kg','m³','tấm','bộ','cái','cuộn','bao','cây','chuyến'].map(u=>`<option value="${u}">`).join('')}</datalist>
   </div>
-  <div class="box stack"><h3>2. Phương tiện và hàng</h3>
+  <div class="box stack"><h3>2. Phương tiện</h3>
     <p class="note">Hàng đi bằng gì? <b style="color:var(--red2)">*</b></p>${seg('PT',['Ô tô','Xe máy','Mang tay'])}
     ${F.PT==='Ô tô'?'<p class="note">Ô tô gồm mọi loại xe 4 bánh trở lên: xe tải, xe ben, xe bán tải, xe cẩu, xe bồn... Chọn đúng loại ở ô "Tên/loại ô tô".</p>':''}
     ${F.PT==='Mang tay'?`${pick('AnhTongQuan','Người mang hàng')}
@@ -265,9 +268,6 @@ function vVao(){
     <div class="g2">${inp('BienSo','Biển số xe',1,'autocomplete="off" placeholder="'+(F.PT==='Xe máy'?'59X1-234.56':'61C-123.45')+'"')}${F.PT==='Ô tô'?inp('LoaiXe','Tên/loại ô tô',0,'list="loaixe" autocomplete="off"'):''}</div>
     <div class="g2">${inp('TaiXe',F.PT==='Xe máy'?'Họ tên người chở':'Họ tên tài xế')}${inp('CCCD','Số CCCD',0,'inputmode="numeric" autocomplete="off"')}</div>`}
     <datalist id="loaixe">${['Xe tải','Xe ben','Xe cẩu','Xe đầu kéo','Xe bán tải','Xe bồn bê tông','Xe bơm bê tông','Xe nâng'].map(u=>`<option value="${u}">`).join('')}</datalist>
-    ${area('HangHoa','Hàng theo giấy '+(X?'xuất':'nhập'),1)}
-    <div class="g2">${inp('SoLuong','Số lượng',1,'inputmode="decimal"')}${inp('DVT','Đơn vị tính',0,'list="dvt"')}</div>
-    <datalist id="dvt">${['tấn','kg','m³','tấm','bộ','cái','cuộn','bao','cây','chuyến'].map(u=>`<option value="${u}">`).join('')}</datalist>
     ${!X&&F.PT!=='Mang tay'&&F.PT!=='Xe thô sơ'?`<label class="sign ${oLai(F)?'on':''}"><input type="checkbox" id="olai" ${oLai(F)?'checked':''}><span>Phương tiện này là thiết bị nhập vào công trình <span style="font-weight:500">(nếu có)</span><br><small style="font-weight:500">Ví dụ xe cẩu thùng, xe nâng tự chạy vào làm việc. Bước 3 chỉ xác nhận thiết bị đã nhập, không cần cho xe ra.</small></span></label>`:''}
     ${X||oLai(F)?'':pick('AnhHang',F.PT==='Mang tay'?'Chụp hàng mang theo (bắt buộc)':'Chụp hàng trên xe (bắt buộc)')}
   </div>
