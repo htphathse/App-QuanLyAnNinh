@@ -520,6 +520,7 @@ function soSheet_(da, loai) {
   nhan('A5', da_.GoiThau);
   nhan('H4', da_.DonViANDV);
   nhan('H5', da_.ToTruongANDV);
+  sh.getRange(SO_DONG1, 1, sh.getMaxRows() - SO_DONG1 + 1, 14).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
   sh.setFrozenRows(6); // in: lặp lại 6 dòng đầu mỗi trang
   return sh;
 }
@@ -592,7 +593,19 @@ function ghiSo_(o, t) {
   const rg = sh.getRange(row, 1, vals.length, 14);
   if (row > SO_DONG1) { mau.copyTo(rg, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false); sh.setRowHeights(row, vals.length, sh.getRowHeight(SO_DONG1)); }
   rg.setValues(vals);
-  rg.setWrap(true);
+  rg.setWrap(true).setHorizontalAlignment('center').setVerticalAlignment('middle');
+}
+// Căn giữa (ngang + dọc) toàn bộ dữ liệu các sổ nhập/xuất đã có (caiDat gọi)
+function canGiuaSo() {
+  maDuAn_().forEach(da => {
+    try {
+      ssDa_(da).getSheets().forEach(sh => {
+        if (!/^Sổ (nhập|xuất) /.test(sh.getName())) return;
+        const n = sh.getMaxRows() - SO_DONG1 + 1;
+        if (n > 0) sh.getRange(SO_DONG1, 1, n, 14).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
+      });
+    } catch (e) { console.error('Căn giữa sổ ' + da + ': ' + e); }
+  });
 }
 // Chạy tay khi cần: dựng lại toàn bộ sổ nhập/xuất từ tab Phieu (xóa các tab "Sổ ..." cũ rồi ghi lại)
 function taoLaiSo() { return maDuAn_().reduce((t, da) => t + taoLaiSoDa_(da), 0); }
@@ -618,6 +631,7 @@ function caiDat() {
   maDuAn_().forEach(da => { phieuSheet_(da); soSheet_(da, 'NHAP'); soSheet_(da, 'XUAT'); });
   chuyenDuLieuCu_();
   rutGonLink();
+  canGiuaSo();
 }
 // Đổi link dài thành chữ ngắn bấm được: cột FileDuLieu (tab DuAn) = "Mở file", cột ảnh (tab Phieu) = "Ảnh 1, Ảnh 2"
 function rutGonLink() {
